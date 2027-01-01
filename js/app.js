@@ -112,6 +112,8 @@
   let catalogState = { query: "", status: "all", row: "all" };
   let catalogDatasetOverride = null;
   let modalTriggerEl = null;
+  let confirmModalCallback = null;
+  let confirmTriggerEl = null;
   let session = null;
   let confettiRaf = null;
   let toastTimer = null;
@@ -231,6 +233,12 @@
     storyModalMemorialText: document.getElementById("storyModalMemorialText"),
     storyModalRevealBox: document.getElementById("storyModalRevealBox"),
     storyModalRevealNote: document.getElementById("storyModalRevealNote"),
+
+    confirmModal: document.getElementById("confirmModal"),
+    confirmModalTitle: document.getElementById("confirmModalTitle"),
+    confirmModalMessage: document.getElementById("confirmModalMessage"),
+    btnConfirmCancel: document.getElementById("btnConfirmCancel"),
+    btnConfirmOk: document.getElementById("btnConfirmOk"),
 
     confettiCanvas: document.getElementById("confettiCanvas")
   };
@@ -454,7 +462,9 @@
   function updateSoundUI() {
     els.btnSoundToggle.setAttribute("aria-pressed", String(soundEnabled));
     els.soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
-    els.soundLabel.textContent = soundEnabled ? "効果音 ON" : "効果音 OFF";
+    els.soundLabel.innerHTML = soundEnabled
+      ? '<span class="sound-prefix">効果</span>音 ON'
+      : '<span class="sound-prefix">効果</span>音 OFF';
   }
 
   /* -------------------- Lightweight Confetti (No External Deps) -------------------- */
@@ -1672,13 +1682,45 @@
     if (!els.storyModal || els.storyModal.hidden) return;
     els.storyModal.hidden = true;
     els.storyModalImgWrap.innerHTML = "";
-    document.body.classList.remove("is-modal-open");
+    if (!els.confirmModal || els.confirmModal.hidden) {
+      document.body.classList.remove("is-modal-open");
+    }
     if (modalTriggerEl && typeof modalTriggerEl.focus === "function") {
       try {
         modalTriggerEl.focus({ preventScroll: true });
       } catch (_e) {}
     }
     modalTriggerEl = null;
+  }
+
+  function openConfirmModal(opts) {
+    if (!els.confirmModal) return;
+    confirmTriggerEl = opts.triggerEl || document.activeElement || null;
+    confirmModalCallback = typeof opts.onConfirm === "function" ? opts.onConfirm : null;
+    els.confirmModalTitle.textContent = opts.title || "ご確認ください";
+    els.confirmModalMessage.textContent = opts.message || "";
+    els.btnConfirmOk.textContent = opts.okLabel || "OK";
+    els.btnConfirmOk.classList.toggle("confirm-modal-btn--danger", Boolean(opts.danger));
+    els.confirmModal.hidden = false;
+    document.body.classList.add("is-modal-open");
+    if (els.btnConfirmCancel) {
+      els.btnConfirmCancel.focus({ preventScroll: true });
+    }
+  }
+
+  function closeConfirmModal() {
+    if (!els.confirmModal || els.confirmModal.hidden) return;
+    els.confirmModal.hidden = true;
+    confirmModalCallback = null;
+    if (!els.storyModal || els.storyModal.hidden) {
+      document.body.classList.remove("is-modal-open");
+    }
+    if (confirmTriggerEl && typeof confirmTriggerEl.focus === "function") {
+      try {
+        confirmTriggerEl.focus({ preventScroll: true });
+      } catch (_e) {}
+    }
+    confirmTriggerEl = null;
   }
 
   function getCatalogTeaser(q) {
@@ -1876,7 +1918,17 @@
     els.btnHomeLogo.addEventListener("click", function () {
       if (!els.viewStart.hidden) return;
       if (session && !els.viewQuiz.hidden && session.history.length > 0 && session.history.length < session.questions.length) {
-        if (!window.confirm("クイズの途中です。スタート画面にもどりますか？")) return;
+        openConfirmModal({
+          title: "スタート画面にもどりますか？",
+          message: "クイズの途中です。現在の問題を終了してスタート画面にもどります。",
+          okLabel: "スタートにもどる",
+          danger: false,
+          triggerEl: els.btnHomeLogo,
+          onConfirm: function () {
+            showView("start");
+          }
+        });
+        return;
       }
       showView("start");
     });
@@ -1963,13 +2015,34 @@
     });
 
     els.btnResetMetRecords.addEventListener("click", function () {
-      if (!window.confirm("この端末に保存されている「出会った仲間」の記録をリセットしますか？")) return;
-      metIds = new Set();
-      safeStorageRemove(MET_KEY);
-      updateMetProgressUI();
-      renderCatalogList();
-      els.resetMetFeedback.textContent = "✅ 出会った記録をリセットしました（0 / " + ALL_QUESTIONS.length + " 人）";
-      els.resetMetFeedback.hidden = false;
+      openConfirmModal({
+        title: "出会った記録をリセットしますか？",
+        message: "この端末に保存されている「出会った仲間」の記録を 0 人にもどします。",
+        okLabel: "リセットする",
+        danger: true,
+        triggerEl: els.btnResetMetRecords,
+        onConfirm: function () {
+          metIds = new Set();
+          safeStorageRemove(MET_KEY);
+          updateMetProgressUI();
+          renderCatalogList();
+          els.resetMetFeedback.textContent = "✅ 出会った記録をリセットしました（0 / " + ALL_QUESTIONS.length + " 人）";
+          els.resetMetFeedback.hidden = false;
+        }
+      });
+    });
+
+    // Custom confirmation modal events (Cancel, OK, Backdrop tap, Escape key)
+    els.btnConfirmCancel.addEventListener("click", closeConfirmModal);
+    els.btnConfirmOk.addEventListener("click", function () {
+      const cb = confirmModalCallback;
+      closeConfirmModal();
+      if (cb) cb();
+    });
+    els.confirmModal.addEventListener("click", function (ev) {
+      if (ev.target === els.confirmModal) {
+        closeConfirmModal();
+      }
     });
 
     // Story detail modal close triggers (Top button, Bottom button, Backdrop tap, Escape key)
@@ -1981,15 +2054,24 @@
       }
     });
     document.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape" && !els.storyModal.hidden) {
+      if (ev.key !== "Escape") return;
+      if (els.confirmModal && !els.confirmModal.hidden) {
+        closeConfirmModal();
+        return;
+      }
+      if (els.storyModal && !els.storyModal.hidden) {
         closeStoryModal();
       }
     });
   }
 
   function registerServiceWorker() {
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    try {
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      }
+    } catch (_e) {
+      // Ignore SW errors inside sandboxed embeds
     }
   }
 

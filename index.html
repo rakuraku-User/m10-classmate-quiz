@@ -27,6 +27,12 @@
 
   <header class="topbar">
     <div class="topbar-inner">
+      <a id="btnBackToDocs" class="back-doc-btn" href="https://sites.google.com/view/ariake-m10-crossroads/document" target="_blank" rel="noopener noreferrer" title="別タブで資料（ドキュメント）ページを開きます" aria-label="資料（ドキュメント）ページに戻る">
+        <span class="back-doc-arrow" aria-hidden="true">←</span>
+        <span class="back-doc-label-long">資料（ドキュメント）に戻る</span>
+        <span class="back-doc-label-short">資料に戻る</span>
+      </a>
+
       <button type="button" id="btnHomeLogo" class="brand-btn" aria-label="スタート画面にもどる">
         <span class="brand-mark" aria-hidden="true">？</span>
         <span class="brand-text">10期生クイズ</span>
@@ -34,7 +40,7 @@
 
       <button type="button" id="btnSoundToggle" class="sound-btn" aria-pressed="false" aria-label="効果音のオン・オフを切り替え">
         <span id="soundIcon" class="sound-icon" aria-hidden="true">🔇</span>
-        <span id="soundLabel">効果音 OFF</span>
+        <span id="soundLabel" class="sound-label"><span class="sound-prefix">効果</span>音 OFF</span>
       </button>
     </div>
   </header>
@@ -156,6 +162,9 @@
 
       <footer class="start-footer">
         <p>※ 問題は毎回シャッフルされます。広告なし・ログイン不要で何度でも遊べます。</p>
+        <div class="footer-back-wrap">
+          <a id="btnBackToDocsFooter" class="back-doc-footer-btn" href="https://sites.google.com/view/ariake-m10-crossroads/document" target="_blank" rel="noopener noreferrer">← 資料（ドキュメント）に戻る</a>
+        </div>
       </footer>
     </section>
 
@@ -416,6 +425,18 @@
         <button type="button" id="btnStoryModalCloseBottom" class="btn-outline btn-modal-close-bottom">
           ✕ 閉じる（もとの一覧へ戻る）
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 独自確認モーダル（Google Sites 埋め込み対応） ==================== -->
+  <div id="confirmModal" class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMessage" hidden>
+    <div class="confirm-modal-dialog" tabindex="-1">
+      <h3 id="confirmModalTitle" class="confirm-modal-title">ご確認ください</h3>
+      <p id="confirmModalMessage" class="confirm-modal-message"></p>
+      <div class="confirm-modal-actions">
+        <button type="button" id="btnConfirmCancel" class="btn-outline confirm-modal-btn">キャンセル</button>
+        <button type="button" id="btnConfirmOk" class="btn-primary confirm-modal-btn">OK</button>
       </div>
     </div>
   </div>

@@ -2556,3 +2556,186 @@ input:focus-visible {
     animation: none !important;
   }
 }
+
+/* ==================== v7: 資料に戻るボタン（360px単一行対応）＆独自確認モーダル ==================== */
+.back-doc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--brand-teal);
+  background: var(--bg-teal-soft);
+  color: var(--brand-teal);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.back-doc-btn:hover,
+.back-doc-btn:focus-visible {
+  background: var(--brand-teal);
+  color: #ffffff;
+  outline: 3px solid var(--brand-teal);
+  outline-offset: 2px;
+}
+
+.back-doc-label-short {
+  display: none;
+}
+
+.brand-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.footer-back-wrap {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.back-doc-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--brand-teal);
+  background: #ffffff;
+  color: var(--brand-teal);
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.back-doc-footer-btn:hover,
+.back-doc-footer-btn:focus-visible {
+  background: var(--brand-teal);
+  color: #ffffff;
+  outline: 3px solid var(--brand-teal);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .back-doc-label-long {
+    display: none;
+  }
+  .back-doc-label-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 440px) {
+  .topbar-inner {
+    padding: 8px 8px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .back-doc-btn {
+    min-height: 36px;
+    padding: 5px 8px;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .brand-btn {
+    min-height: 36px;
+    padding: 2px 4px;
+    gap: 5px;
+    font-size: 13.5px;
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+  .sound-btn {
+    min-height: 36px;
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 385px) {
+  .sound-prefix {
+    display: none;
+  }
+}
+
+/* Custom In-App Confirmation Modal (works inside sandboxed Google Sites iframes) */
+.confirm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(20, 28, 40, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 14px;
+}
+
+.confirm-modal-dialog {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-card);
+  border-radius: 22px;
+  box-shadow: 0 18px 44px rgba(20, 24, 34, 0.3);
+  padding: 22px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.confirm-modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.35;
+  color: var(--ink-main);
+}
+
+.confirm-modal-message {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink-sub);
+}
+
+.confirm-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.confirm-modal-btn {
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 16px;
+  font-weight: 800;
+  border-radius: 14px;
+}
+
+.confirm-modal-btn--danger {
+  background: var(--ng-border);
+  border-color: var(--ng-border);
+  color: #ffffff;
+}
+
+.confirm-modal-btn--danger:hover {
+  background: #a41d1d;
+  border-color: #a41d1d;
+}
