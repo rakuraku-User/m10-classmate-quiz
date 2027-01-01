@@ -105,6 +105,7 @@
     hintCard: document.getElementById("hintCard"),
     hintStageBadge: document.getElementById("hintStageBadge"),
     hintPotentialPts: document.getElementById("hintPotentialPts"),
+    missFeedbackBanner: document.getElementById("missFeedbackBanner"),
     hintsList: document.getElementById("hintsList"),
     hintImageWrap: document.getElementById("hintImageWrap"),
     btnNextHint: document.getElementById("btnNextHint"),
@@ -219,6 +220,10 @@
       } else if (kind === "ok") {
         playTone(523.25, 0, 0.15, "triangle", 0.13);
         playTone(783.99, 0.11, 0.26, "sine", 0.14);
+      } else if (kind === "miss") {
+        // Soft, non-jarring gentle cue on Hint 1 / Hint 2 miss
+        playTone(392.0, 0, 0.11, "sine", 0.08);
+        playTone(329.63, 0.08, 0.16, "sine", 0.08);
       } else if (kind === "ng") {
         playTone(349.23, 0, 0.18, "sine", 0.1);
         playTone(293.66, 0.14, 0.24, "sine", 0.1);
@@ -436,6 +441,10 @@
       index: 0,
       hintLevel: 1,
       answered: false,
+      wrongChoices: new Set(),
+      otetukiCount: 0,
+      missFeedback: "",
+      freshHintLevel: 0,
       currentChoices: [],
       history: []
     };
@@ -488,6 +497,16 @@
       els.hintPotentialPts.textContent = "いま正解で 60点！";
     }
 
+    // Miss feedback banner (shown when wrong on H1/H2 auto-unlocked next hint)
+    if (!session.answered && session.missFeedback) {
+      els.missFeedbackBanner.textContent = session.missFeedback;
+      els.missFeedbackBanner.classList.toggle("is-memorial", isMem);
+      els.missFeedbackBanner.hidden = false;
+    } else {
+      els.missFeedbackBanner.textContent = "";
+      els.missFeedbackBanner.hidden = true;
+    }
+
     // Render all unlocked hints sequentially (1..lvl)
     els.hintsList.innerHTML = "";
     const labels = isMem
@@ -496,7 +515,8 @@
 
     for (let i = 0; i < lvl; i++) {
       const box = document.createElement("div");
-      box.className = "hint-item " + (isMem ? "hint-item--memorial" : "hint-item--" + (i + 1));
+      const isFresh = session.freshHintLevel === i + 1;
+      box.className = "hint-item " + (isMem ? "hint-item--memorial" : "hint-item--" + (i + 1)) + (isFresh ? " is-fresh" : "");
 
       const tag = document.createElement("span");
       tag.className = "hint-item-tag";
@@ -610,6 +630,10 @@
     const q = session.questions[session.index];
     session.hintLevel = 1;
     session.answered = false;
+    session.wrongChoices = new Set();
+    session.otetukiCount = 0;
+    session.missFeedback = "";
+    session.freshHintLevel = 0;
 
     // Clear any previous answer image immediately so it is never left in DOM
     els.answerImgWrap.innerHTML = "";
@@ -623,17 +647,75 @@
   function handleUnlockNextHint() {
     if (!session || session.answered || session.hintLevel >= 3) return;
     session.hintLevel += 1;
+    session.missFeedback = "";
+    session.freshHintLevel = session.hintLevel;
     playSound("hint");
     renderHints(session.questions[session.index]);
   }
 
+  function buildMissFeedbackMessage(isMemorial, nextLevel, remainingCount) {
+    if (isMemorial) {
+      if (nextLevel === 2) {
+        return "別のヒントも見てみましょう。思い出ヒント2を開きました。";
+      }
+      return "最後のヒントも見てみましょう。思い出ヒント3を開きました。";
+    }
+    if (nextLevel === 2) {
+      return "おしい！ちがいます。ヒント2を開きました！（残り" + remainingCount + "択・正解で80点）";
+    }
+    return "おしい！もうひと息！最終ヒント（ヒント3）を開きました！（残り" + remainingCount + "択・正解で60点）";
+  }
+
+  function markChoiceAsEliminated(chosenName, isMem) {
+    const buttons = Array.from(els.choicesGrid.querySelectorAll(".choice-btn"));
+    buttons.forEach(function (btn) {
+      if (btn.dataset.memberName !== chosenName) return;
+      btn.disabled = true;
+      btn.classList.add(isMem ? "is-eliminated-memorial" : "is-eliminated");
+      if (!btn.querySelector(".choice-status-tag")) {
+        const tag = document.createElement("span");
+        tag.className = "choice-status-tag";
+        tag.textContent = isMem ? "確認済み" : "選択済み・ハズレ";
+        btn.appendChild(tag);
+      }
+    });
+  }
+
   function handleChoiceSelect(chosenName) {
     if (!session || session.answered) return;
-    session.answered = true;
+    if (session.wrongChoices.has(chosenName)) return;
 
     const q = session.questions[session.index];
     const isCorrect = chosenName === q.name;
     const isMem = Boolean(q.isMemorial);
+
+    // Wrong on Hint 1 or Hint 2 -> NEVER reveal answer; eliminate choice & auto-open next hint!
+    if (!isCorrect && session.hintLevel < 3) {
+      session.wrongChoices.add(chosenName);
+      session.otetukiCount += 1;
+      session.hintLevel += 1;
+      session.freshHintLevel = session.hintLevel;
+
+      const remainingCount = Math.max(1, session.currentChoices.length - session.wrongChoices.size);
+      session.missFeedback = buildMissFeedbackMessage(isMem, session.hintLevel, remainingCount);
+
+      markChoiceAsEliminated(chosenName, isMem);
+      playSound(isMem ? "memorial" : "miss");
+      renderHints(q);
+
+      // Gently scroll hint card into view so newly revealed hint & banner are immediately visible on mobile
+      els.hintCard.scrollIntoView({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "start"
+      });
+      return;
+    }
+
+    // Correct (at H1/H2/H3) OR Final Wrong (at H3) -> finish question & reveal answer
+    session.answered = true;
+    session.missFeedback = "";
+    session.freshHintLevel = 0;
+
     const ptsMap = { 1: 100, 2: 80, 3: 60 };
     const points = isCorrect ? (ptsMap[session.hintLevel] || 60) : 0;
 
@@ -642,6 +724,7 @@
       chosenName: chosenName,
       isCorrect: isCorrect,
       hintLevel: session.hintLevel,
+      otetukiCount: session.otetukiCount,
       points: points
     });
 
@@ -653,7 +736,7 @@
       if (isMem) {
         if (mName === q.name) {
           btn.classList.add("is-memorial-selected");
-        } else {
+        } else if (!session.wrongChoices.has(mName)) {
           btn.classList.add("is-dimmed");
         }
       } else {
@@ -661,21 +744,22 @@
           btn.classList.add("is-correct");
         } else if (mName === chosenName && !isCorrect) {
           btn.classList.add("is-wrong");
-        } else {
+        } else if (!session.wrongChoices.has(mName)) {
           btn.classList.add("is-dimmed");
         }
       }
     });
 
-    // Hide hint unlock controls after answering
+    // Hide hint unlock controls and miss banner after final answer
+    els.missFeedbackBanner.hidden = true;
     els.btnNextHint.hidden = true;
     els.hintAllShownNote.hidden = true;
 
     updateLiveMetrics();
-    renderAnswerReveal(q, isCorrect, points);
+    renderAnswerReveal(q, isCorrect, points, session.otetukiCount);
   }
 
-  function renderAnswerReveal(q, isCorrect, points) {
+  function renderAnswerReveal(q, isCorrect, points, otetukiCount) {
     const isMem = Boolean(q.isMemorial);
 
     if (isMem) {
@@ -739,9 +823,10 @@
     els.answerScoreRow.innerHTML = "";
     const p1 = document.createElement("span");
     p1.className = "score-pill score-pill--pts";
+    const otetukiNote = (!isMem && isCorrect && otetukiCount > 0) ? "・" + otetukiCount + "回おてつき" : "";
     p1.textContent = isMem
       ? (isCorrect ? "正解（+" + points + "点）" : "思い出を記録しました")
-      : (isCorrect ? "獲得：+" + points + "点（ヒント" + session.hintLevel + "）" : "獲得：0点");
+      : (isCorrect ? "獲得：+" + points + "点（ヒント" + session.hintLevel + otetukiNote + "）" : "獲得：0点（ヒント3で不正解）");
     const p2 = document.createElement("span");
     p2.className = "score-pill";
     p2.textContent = "現在の正解率：" + liveAcc + "%（" + correctCount + "/" + answeredCount + "問）";
@@ -878,7 +963,8 @@
         tag.textContent = h.isCorrect ? "思い出正解（" + h.points + "点）" : "思い出を振り返り";
       } else if (h.isCorrect) {
         tag.className = "review-tag review-tag--ok";
-        tag.textContent = "ヒント" + h.hintLevel + "正解・" + h.points + "点";
+        const otTxt = h.otetukiCount > 0 ? "（" + h.otetukiCount + "回おてつき）" : "";
+        tag.textContent = "ヒント" + h.hintLevel + "で正解・" + h.points + "点" + otTxt;
       } else {
         tag.className = "review-tag review-tag--ng";
         tag.textContent = "不正解・0点";
@@ -1011,6 +1097,7 @@
   window.__M10_QUIZ_TEST_API__ = {
     getSession: function () { return session; },
     buildChoices: buildChoices,
+    buildMissFeedbackMessage: buildMissFeedbackMessage,
     syncMemorialToggleVisibility: syncMemorialToggleVisibility,
     getRankTier: getRankTier
   };

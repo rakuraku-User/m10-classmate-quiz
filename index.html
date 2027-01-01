@@ -59,7 +59,7 @@
             <span class="rule-pill-pts">60点</span>
           </div>
         </div>
-        <p class="rule-note">少ないヒントで当てるほど高得点！まずは激ムズのヒント1から挑戦しよう。</p>
+        <p class="rule-note">少ないヒントで当てるほど高得点！ヒント1・2で間違えても次のヒントが開いて再挑戦できます。</p>
       </div>
 
       <div class="panel-card">
@@ -125,6 +125,9 @@
           <span id="hintStageBadge" class="stage-badge stage-badge--1">ヒント1（激ムズ・100点）</span>
           <span id="hintPotentialPts" class="pts-tag">いま正解で 100点！</span>
         </div>
+
+        <!-- 段階不正解時の優しいフィードバック案内（ヒント1・2で間違えた時のみ表示） -->
+        <div id="missFeedbackBanner" class="miss-feedback" role="status" aria-live="polite" hidden></div>
 
         <div id="hintsList" class="hints-list" aria-live="polite"></div>
 
