@@ -105,6 +105,32 @@
           </button>
         </div>
 
+        <!-- 出会った仲間進捗（端末内 localStorage のみ・外部送信なし） -->
+        <div id="metProgressBox" class="met-progress-box">
+          <div class="met-progress-top">
+            <span class="met-progress-label">🤝 出会った仲間</span>
+            <span class="met-progress-count"><strong id="metCountNum">0</strong> / <span id="metTotalNum">26</span> 人</span>
+          </div>
+          <div class="met-progress-track" aria-hidden="true">
+            <div id="metProgressFill" class="met-progress-fill"></div>
+          </div>
+          <p id="metAllDoneNote" class="met-all-done-note" hidden>
+            🎉 全員の仲間に出会えました！何度でも振り返って楽しめます。
+          </p>
+        </div>
+
+        <!-- まだ見ていない人を優先出題（初期 ON） -->
+        <div id="preferUnmetBox" class="prefer-unmet-box">
+          <label class="memorial-toggle" for="chkPreferUnmet">
+            <input type="checkbox" id="chkPreferUnmet" checked>
+            <span class="memorial-switch prefer-unmet-switch" aria-hidden="true"></span>
+            <span class="memorial-copy">
+              <strong>まだ見ていない人を優先出題</strong>
+              <span id="preferUnmetDesc" class="memorial-desc">まだ出会っていない仲間を先に出題します（足りない分は自動補充）</span>
+            </span>
+          </label>
+        </div>
+
         <!-- isMemorial: true の問題が投入された場合のみ自動で表示 -->
         <div id="memorialToggleWrap" class="memorial-box" hidden>
           <label class="memorial-toggle" for="chkIncludeMemorial">
@@ -119,6 +145,10 @@
 
         <button type="button" id="btnStartQuiz" class="btn-primary btn-start">
           クイズをはじめる！
+        </button>
+
+        <button type="button" id="btnOpenCatalog" class="btn-outline btn-catalog">
+          📖 仲間の紹介一覧（ミニ図鑑）
         </button>
 
         <div id="bestRecordBox" class="best-record" hidden></div>
@@ -205,7 +235,11 @@
           <p id="answerRevealNote" class="answer-reveal-note"></p>
         </div>
 
-        <div class="answer-bio-box">
+        <!-- 3段ストーリー（高専時代 / これまでの歩み / いま：情報なしの段は自動非表示） -->
+        <div id="answerStoryCards" class="story-cards" hidden></div>
+
+        <!-- 追悼メッセージまたはフォールバック用紹介枠 -->
+        <div id="answerBioBox" class="answer-bio-box" hidden>
           <h4 id="answerBioHeading" class="answer-bio-heading">温かいミニ紹介</h4>
           <p id="answerBio" class="answer-bio"></p>
         </div>
@@ -261,15 +295,130 @@
               🏠 スタート画面にもどる
             </button>
           </div>
+          <button type="button" id="btnResultOpenCatalog" class="btn-outline btn-catalog">
+            📖 仲間の紹介一覧（ミニ図鑑）を見る
+          </button>
         </div>
       </div>
 
       <section class="panel-card review-card" aria-labelledby="reviewHeading">
-        <h3 id="reviewHeading" class="panel-heading">各問の振り返り一覧</h3>
+        <div class="review-card-head">
+          <h3 id="reviewHeading" class="panel-heading">各問の振り返り一覧</h3>
+          <p class="review-tap-hint">各メンバーを押すと「3段ストーリー」をくわしく読めます</p>
+        </div>
         <div id="reviewList" class="review-list"></div>
       </section>
     </section>
+
+    <!-- ==================== 4. 10期生ミニ図鑑画面 ==================== -->
+    <section id="viewCatalog" class="view" hidden aria-labelledby="catalogTitle">
+      <div class="panel-card catalog-header-card">
+        <div class="catalog-top-row">
+          <button type="button" id="btnCatalogBack" class="btn-back-pill">
+            ← スタートにもどる
+          </button>
+          <span id="catalogMetBadge" class="catalog-met-badge">🤝 出会った仲間：0 / 26 人</span>
+        </div>
+        <h2 id="catalogTitle" class="catalog-title">📖 10期生ミニ図鑑</h2>
+        <p class="catalog-lead">高専時代・これまでの歩み・いまを、50音順でゆっくり読み返せます。</p>
+        <div class="spoiler-notice" role="note">
+          ※ 先にクイズを楽しみたい方はスタートからどうぞ！ここには答えと近況がすべて載っています。
+        </div>
+      </div>
+
+      <div class="panel-card catalog-filter-card">
+        <div class="catalog-search-wrap">
+          <label class="sr-only" for="catalogSearchInput">名前・よみがな・キーワードで絞り込む</label>
+          <input type="search" id="catalogSearchInput" class="catalog-search-input" placeholder="名前・よみがな・趣味などで検索">
+          <button type="button" id="btnCatalogClearSearch" class="catalog-clear-btn" aria-label="検索をクリア" hidden>✕</button>
+        </div>
+
+        <div id="catalogStatusTabs" class="filter-chip-row" role="group" aria-label="出会い状況で絞り込む">
+          <button type="button" class="filter-chip is-active" data-status="all" aria-pressed="true">すべて</button>
+          <button type="button" class="filter-chip" data-status="met" aria-pressed="false">出会い済み</button>
+          <button type="button" class="filter-chip" data-status="unmet" aria-pressed="false">まだ見ていない</button>
+        </div>
+
+        <div id="catalogRowTabs" class="filter-chip-row filter-chip-row--kana" role="group" aria-label="50音行で絞り込む">
+          <button type="button" class="filter-chip is-active" data-row="all" aria-pressed="true">全行</button>
+          <button type="button" class="filter-chip" data-row="あ" aria-pressed="false">あ</button>
+          <button type="button" class="filter-chip" data-row="か" aria-pressed="false">か</button>
+          <button type="button" class="filter-chip" data-row="さ" aria-pressed="false">さ</button>
+          <button type="button" class="filter-chip" data-row="た" aria-pressed="false">た</button>
+          <button type="button" class="filter-chip" data-row="な" aria-pressed="false">な</button>
+          <button type="button" class="filter-chip" data-row="は" aria-pressed="false">は</button>
+          <button type="button" class="filter-chip" data-row="ま" aria-pressed="false">ま</button>
+          <button type="button" class="filter-chip" data-row="や" aria-pressed="false">や</button>
+        </div>
+
+        <div id="catalogResultCount" class="catalog-result-count">全 26 名を表示中</div>
+      </div>
+
+      <!-- 50音順一覧（ミニ図鑑を開いたときのみ生成し、クイズ中は空にして先読み防止） -->
+      <div id="catalogGrid" class="catalog-grid"></div>
+      <div id="catalogEmptyState" class="panel-card catalog-empty" hidden>
+        条件にあてはまる同窓生が見つかりませんでした。検索や絞り込みを変えてみてください。
+      </div>
+
+      <!-- 将来の isMemorial: true 追加時のみ自動で表示される別枠セクション -->
+      <section id="catalogMemorialSection" class="panel-card catalog-memorial-section" hidden aria-labelledby="catalogMemorialHeading">
+        <h3 id="catalogMemorialHeading" class="catalog-memorial-heading">🌸 思い出の仲間</h3>
+        <p class="catalog-memorial-desc">大切な同期の思い出を、静かに振り返る別枠ページです。</p>
+        <div id="catalogMemorialGrid" class="catalog-grid"></div>
+      </section>
+
+      <div class="panel-card catalog-footer-card">
+        <p class="catalog-edit-note">
+          ※ 学生時代の思い出や近況の追記・修正は、幹事までお気軽にお知らせください。
+        </p>
+        <div class="catalog-footer-actions">
+          <button type="button" id="btnResetMetRecords" class="btn-reset-met">
+            🔄 出会った記録をリセット
+          </button>
+          <span id="resetMetFeedback" class="reset-met-feedback" role="status" aria-live="polite" hidden></span>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- ==================== 3段ストーリー詳細モーダル ==================== -->
+  <div id="storyModal" class="story-modal" role="dialog" aria-modal="true" aria-labelledby="storyModalName" hidden>
+    <div class="story-modal-dialog" tabindex="-1">
+      <div class="story-modal-header">
+        <span id="storyModalHeaderTitle" class="story-modal-header-title">📖 仲間の3段ストーリー</span>
+        <button type="button" id="btnStoryModalClose" class="btn-modal-close" aria-label="詳細モーダルを閉じる">
+          ✕ 閉じる
+        </button>
+      </div>
+
+      <div class="story-modal-body">
+        <div class="story-modal-profile">
+          <div id="storyModalImgWrap" class="story-modal-img-wrap"></div>
+          <div class="story-modal-identity">
+            <div id="storyModalBadgeRow" class="story-modal-badge-row"></div>
+            <div id="storyModalKana" class="answer-kana"></div>
+            <h3 id="storyModalName" class="story-modal-name"></h3>
+          </div>
+        </div>
+
+        <div id="storyModalCards" class="story-cards"></div>
+
+        <div id="storyModalMemorialBox" class="answer-bio-box story-modal-memorial-box" hidden>
+          <h4 class="answer-bio-heading">思い出・追悼メッセージ</h4>
+          <p id="storyModalMemorialText" class="answer-bio"></p>
+        </div>
+
+        <div id="storyModalRevealBox" class="answer-reveal-box" hidden>
+          <h4 class="answer-reveal-heading">💡 クイズの種明かし</h4>
+          <p id="storyModalRevealNote" class="answer-reveal-note"></p>
+        </div>
+
+        <button type="button" id="btnStoryModalCloseBottom" class="btn-outline btn-modal-close-bottom">
+          ✕ 閉じる（もとの一覧へ戻る）
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script src="./js/questions.js"></script>
   <script src="./js/app.js"></script>

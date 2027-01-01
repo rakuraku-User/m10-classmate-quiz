@@ -5,6 +5,8 @@
   const SOUND_KEY = "m10_quiz_sound_v1";
   const BEST_KEY = "m10_quiz_best_v1";
   const DIFF_KEY = "m10_quiz_diff_v5";
+  const MET_KEY = "m10_quiz_met_v6";
+  const PREFER_UNMET_KEY = "m10_quiz_prefer_unmet_v6";
   const LETTERS = ["A", "B", "C", "D", "E"];
   const MISS_PAUSE_MS = 800;
   const TOAST_SHOW_MS = 850;
@@ -105,6 +107,11 @@
   let selectedDifficulty = "normal";
   let selectedCount = "10";
   let includeMemorial = true;
+  let preferUnmet = true; // Default ON per v6 spec
+  let metIds = new Set();
+  let catalogState = { query: "", status: "all", row: "all" };
+  let catalogDatasetOverride = null;
+  let modalTriggerEl = null;
   let session = null;
   let confettiRaf = null;
   let toastTimer = null;
@@ -120,6 +127,7 @@
     viewStart: document.getElementById("viewStart"),
     viewQuiz: document.getElementById("viewQuiz"),
     viewResult: document.getElementById("viewResult"),
+    viewCatalog: document.getElementById("viewCatalog"),
     btnHomeLogo: document.getElementById("btnHomeLogo"),
     btnSoundToggle: document.getElementById("btnSoundToggle"),
     soundIcon: document.getElementById("soundIcon"),
@@ -128,10 +136,17 @@
     diffBtns: Array.from(document.querySelectorAll(".diff-btn")),
     countBtns: Array.from(document.querySelectorAll(".count-btn")),
     countAllLabel: document.getElementById("countAllLabel"),
+    metCountNum: document.getElementById("metCountNum"),
+    metTotalNum: document.getElementById("metTotalNum"),
+    metProgressFill: document.getElementById("metProgressFill"),
+    metAllDoneNote: document.getElementById("metAllDoneNote"),
+    chkPreferUnmet: document.getElementById("chkPreferUnmet"),
+    preferUnmetDesc: document.getElementById("preferUnmetDesc"),
     memorialToggleWrap: document.getElementById("memorialToggleWrap"),
     chkIncludeMemorial: document.getElementById("chkIncludeMemorial"),
     memorialToggleTitle: document.getElementById("memorialToggleTitle"),
     btnStartQuiz: document.getElementById("btnStartQuiz"),
+    btnOpenCatalog: document.getElementById("btnOpenCatalog"),
     bestRecordBox: document.getElementById("bestRecordBox"),
 
     qCurrentNum: document.getElementById("qCurrentNum"),
@@ -167,6 +182,8 @@
     answerScoreRow: document.getElementById("answerScoreRow"),
     answerRevealBox: document.getElementById("answerRevealBox"),
     answerRevealNote: document.getElementById("answerRevealNote"),
+    answerStoryCards: document.getElementById("answerStoryCards"),
+    answerBioBox: document.getElementById("answerBioBox"),
     answerBioHeading: document.getElementById("answerBioHeading"),
     answerBio: document.getElementById("answerBio"),
     btnNextQuestion: document.getElementById("btnNextQuestion"),
@@ -184,7 +201,37 @@
     copyPreviewText: document.getElementById("copyPreviewText"),
     btnPlayAgain: document.getElementById("btnPlayAgain"),
     btnBackToStart: document.getElementById("btnBackToStart"),
+    btnResultOpenCatalog: document.getElementById("btnResultOpenCatalog"),
     reviewList: document.getElementById("reviewList"),
+
+    btnCatalogBack: document.getElementById("btnCatalogBack"),
+    catalogMetBadge: document.getElementById("catalogMetBadge"),
+    catalogSearchInput: document.getElementById("catalogSearchInput"),
+    btnCatalogClearSearch: document.getElementById("btnCatalogClearSearch"),
+    catalogStatusTabs: document.getElementById("catalogStatusTabs"),
+    catalogRowTabs: document.getElementById("catalogRowTabs"),
+    catalogResultCount: document.getElementById("catalogResultCount"),
+    catalogGrid: document.getElementById("catalogGrid"),
+    catalogEmptyState: document.getElementById("catalogEmptyState"),
+    catalogMemorialSection: document.getElementById("catalogMemorialSection"),
+    catalogMemorialGrid: document.getElementById("catalogMemorialGrid"),
+    btnResetMetRecords: document.getElementById("btnResetMetRecords"),
+    resetMetFeedback: document.getElementById("resetMetFeedback"),
+
+    storyModal: document.getElementById("storyModal"),
+    storyModalHeaderTitle: document.getElementById("storyModalHeaderTitle"),
+    btnStoryModalClose: document.getElementById("btnStoryModalClose"),
+    btnStoryModalCloseBottom: document.getElementById("btnStoryModalCloseBottom"),
+    storyModalImgWrap: document.getElementById("storyModalImgWrap"),
+    storyModalBadgeRow: document.getElementById("storyModalBadgeRow"),
+    storyModalKana: document.getElementById("storyModalKana"),
+    storyModalName: document.getElementById("storyModalName"),
+    storyModalCards: document.getElementById("storyModalCards"),
+    storyModalMemorialBox: document.getElementById("storyModalMemorialBox"),
+    storyModalMemorialText: document.getElementById("storyModalMemorialText"),
+    storyModalRevealBox: document.getElementById("storyModalRevealBox"),
+    storyModalRevealNote: document.getElementById("storyModalRevealNote"),
+
     confettiCanvas: document.getElementById("confettiCanvas")
   };
 
@@ -218,6 +265,123 @@
     } catch (_e) {
       // Ignore storage restrictions
     }
+  }
+
+  function safeStorageRemove(key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch (_e) {
+      // Ignore storage restrictions
+    }
+  }
+
+  function getKanaRow(kana) {
+    const ch = String(kana || "").trim().charAt(0);
+    if ("あいうえお".indexOf(ch) >= 0) return "あ";
+    if ("かきくけこがぎぐげご".indexOf(ch) >= 0) return "か";
+    if ("さしすせそざじずぜぞ".indexOf(ch) >= 0) return "さ";
+    if ("たちつてとだぢづでど".indexOf(ch) >= 0) return "た";
+    if ("なにぬねの".indexOf(ch) >= 0) return "な";
+    if ("はひふへほばびぶべぼぱぴぷぺぽ".indexOf(ch) >= 0) return "は";
+    if ("まみむめも".indexOf(ch) >= 0) return "ま";
+    if ("やゆよ".indexOf(ch) >= 0) return "や";
+    if ("らりるれろ".indexOf(ch) >= 0) return "ら";
+    return "わ";
+  }
+
+  function loadMetIds() {
+    const validIds = new Set(ALL_QUESTIONS.map(function (q) { return q.id; }));
+    const raw = safeStorageGet(MET_KEY);
+    const out = new Set();
+    if (!raw) return out;
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(function (id) {
+          if (validIds.has(id)) out.add(id);
+        });
+      }
+    } catch (_e) {}
+    return out;
+  }
+
+  function saveMetIds() {
+    safeStorageSet(MET_KEY, JSON.stringify(Array.from(metIds)));
+  }
+
+  function recordMetMember(question) {
+    if (!question || !question.id) return;
+    metIds.add(question.id);
+    saveMetIds();
+    updateMetProgressUI();
+  }
+
+  function updateMetProgressUI() {
+    const activePool = getQuestionPool(ALL_QUESTIONS, !els.memorialToggleWrap.hidden && includeMemorial);
+    const total = activePool.length;
+    const metCount = activePool.filter(function (q) { return metIds.has(q.id); }).length;
+    const pct = total > 0 ? Math.round((metCount / total) * 100) : 0;
+
+    if (els.metCountNum) els.metCountNum.textContent = String(metCount);
+    if (els.metTotalNum) els.metTotalNum.textContent = String(total);
+    if (els.metProgressFill) els.metProgressFill.style.width = pct + "%";
+
+    const allMet = total > 0 && metCount >= total;
+    if (els.metAllDoneNote) {
+      els.metAllDoneNote.textContent = "🎉 全" + total + "名の仲間に出会えました！何度でも振り返って楽しめます。";
+      els.metAllDoneNote.hidden = !allMet;
+    }
+    if (els.preferUnmetDesc) {
+      els.preferUnmetDesc.textContent = allMet
+        ? "全員に出会えました！シャッフルで何度でも楽しく振り返れます"
+        : "まだ出会っていない仲間（残り" + (total - metCount) + "名）を先に出題します（足りない分は自動補充）";
+    }
+    if (els.catalogMetBadge) {
+      els.catalogMetBadge.textContent = "🤝 出会った仲間：" + metCount + " / " + total + " 人";
+    }
+  }
+
+  function selectSessionQuestions(pool, desiredCount, usePreferUnmet, metSet) {
+    const count = Math.min(desiredCount, pool.length);
+    if (!usePreferUnmet || !metSet) {
+      return shuffle(pool).slice(0, count);
+    }
+    const unmet = shuffle(pool.filter(function (q) { return !metSet.has(q.id); }));
+    const met = shuffle(pool.filter(function (q) { return metSet.has(q.id); }));
+    return unmet.concat(met).slice(0, count);
+  }
+
+  function renderStorySectionsInto(container, question) {
+    container.innerHTML = "";
+    const st = question && question.story ? question.story : null;
+    if (!st) return 0;
+
+    const defs = [
+      { key: "school", cls: "school", title: "🎒 高専時代" },
+      { key: "career", cls: "career", title: "🛤️ これまでの歩み" },
+      { key: "now", cls: "now", title: "🌱 いま（近況）" }
+    ];
+    let renderedCount = 0;
+    defs.forEach(function (d) {
+      const txt = typeof st[d.key] === "string" ? st[d.key].trim() : "";
+      if (!txt) return; // Automatically hide sections with no verified info
+      const sec = document.createElement("div");
+      sec.className = "story-section story-section--" + d.cls;
+
+      const h = document.createElement("h4");
+      h.className = "story-section-heading";
+      h.textContent = d.title;
+
+      const p = document.createElement("p");
+      p.className = "story-section-text";
+      p.textContent = txt;
+
+      sec.appendChild(h);
+      sec.appendChild(p);
+      container.appendChild(sec);
+      renderedCount += 1;
+    });
+    return renderedCount;
   }
 
   function prefersReducedMotion() {
@@ -552,11 +716,22 @@
 
   /* -------------------- View Switching -------------------- */
   function showView(viewName) {
+    closeStoryModal();
     clearPendingTimers();
     stopConfetti();
     els.viewStart.hidden = viewName !== "start";
     els.viewQuiz.hidden = viewName !== "quiz";
     els.viewResult.hidden = viewName !== "result";
+    els.viewCatalog.hidden = viewName !== "catalog";
+
+    // Strictly keep catalog DOM empty when not viewing catalog (prevents any _ans.webp preload during quiz)
+    if (viewName !== "catalog") {
+      els.catalogGrid.innerHTML = "";
+      els.catalogMemorialGrid.innerHTML = "";
+    }
+    if (viewName === "start") {
+      updateMetProgressUI();
+    }
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -595,13 +770,14 @@
   function startQuiz() {
     const diff = getDifficultyConfig(selectedDifficulty);
     const allowMemorial = !els.memorialToggleWrap.hidden && includeMemorial;
-    const pool = shuffle(getQuestionPool(ALL_QUESTIONS, allowMemorial));
+    const pool = getQuestionPool(ALL_QUESTIONS, allowMemorial);
     const desired = selectedCount === "all" ? pool.length : Math.min(Number(selectedCount) || 10, pool.length);
+    const chosenQuestions = selectSessionQuestions(pool, desired, preferUnmet, metIds);
 
     session = {
       difficulty: diff.key,
       difficultyConfig: diff,
-      questions: pool.slice(0, desired),
+      questions: chosenQuestions,
       index: 0,
       hintLevel: 1,
       answered: false,
@@ -687,15 +863,27 @@
       const isFresh = session.freshHintLevel === i + 1;
       box.className = "hint-item " + (isMem ? "hint-item--memorial" : "hint-item--" + (i + 1)) + (isFresh ? " is-fresh" : "");
 
+      const metaRow = document.createElement("div");
+      metaRow.className = "hint-item-meta";
+
       const tag = document.createElement("span");
       tag.className = "hint-item-tag";
       tag.textContent = labels[i];
+      metaRow.appendChild(tag);
+
+      const eraLabel = !isMem && Array.isArray(question.hintEraTags) ? question.hintEraTags[i] : "";
+      if (eraLabel) {
+        const eraBadge = document.createElement("span");
+        eraBadge.className = "hint-era-badge";
+        eraBadge.textContent = eraLabel;
+        metaRow.appendChild(eraBadge);
+      }
 
       const p = document.createElement("p");
       p.className = "hint-item-text";
       p.textContent = question.hints[i] || "";
 
-      box.appendChild(tag);
+      box.appendChild(metaRow);
       box.appendChild(p);
       els.hintsList.appendChild(box);
     }
@@ -1132,6 +1320,9 @@
     els.answerScoreRow.appendChild(p1);
     els.answerScoreRow.appendChild(p2);
 
+    // Record met member locally (no external transmission)
+    recordMetMember(q);
+
     if (!isMem && q.revealNote) {
       els.answerRevealNote.textContent = q.revealNote;
       els.answerRevealBox.hidden = false;
@@ -1140,8 +1331,25 @@
       els.answerRevealBox.hidden = true;
     }
 
-    els.answerBioHeading.textContent = isMem ? "思い出・追悼メッセージ" : "温かいミニ紹介";
-    els.answerBio.textContent = isMem ? (q.memorialMessage || q.answerBio) : q.answerBio;
+    // 3-Stage Story Cards (automatically hides empty sections; memorial uses calm message box)
+    if (isMem) {
+      els.answerStoryCards.innerHTML = "";
+      els.answerStoryCards.hidden = true;
+      els.answerBioHeading.textContent = "思い出・追悼メッセージ";
+      els.answerBio.textContent = q.memorialMessage || q.answerBio || "";
+      els.answerBioBox.hidden = false;
+    } else {
+      const storyCount = renderStorySectionsInto(els.answerStoryCards, q);
+      if (storyCount > 0) {
+        els.answerStoryCards.hidden = false;
+        els.answerBioBox.hidden = true;
+      } else {
+        els.answerStoryCards.hidden = true;
+        els.answerBioHeading.textContent = "温かいミニ紹介";
+        els.answerBio.textContent = q.answerBio || "";
+        els.answerBioBox.hidden = false;
+      }
+    }
 
     const isLast = session.index + 1 >= session.questions.length;
     els.btnNextQuestion.textContent = isLast ? "結果発表を見る！ 🎉" : "次の問題へ →";
@@ -1329,6 +1537,21 @@
       bio.textContent = q.isMemorial ? (q.memorialMessage || q.answerBio) : q.answerBio;
       item.appendChild(bio);
 
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "review-open-btn";
+      openBtn.textContent = q.isMemorial ? "🌸 思い出をくわしく見る →" : "📖 3段ストーリーをくわしく見る →";
+      openBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        openStoryModal(q, { showReveal: true, triggerEl: openBtn });
+      });
+      item.appendChild(openBtn);
+
+      item.classList.add("is-clickable");
+      item.addEventListener("click", function () {
+        openStoryModal(q, { showReveal: true, triggerEl: openBtn });
+      });
+
       els.reviewList.appendChild(item);
     });
 
@@ -1370,6 +1593,277 @@
     }
   }
 
+  /* -------------------- 3段ストーリー詳細モーダル & 10期生ミニ図鑑 (v6) -------------------- */
+  function openStoryModal(question, opts) {
+    if (!question) return;
+    const options = opts || {};
+    const isMem = Boolean(question.isMemorial);
+    modalTriggerEl = options.triggerEl || document.activeElement || null;
+
+    els.storyModalHeaderTitle.textContent = isMem ? "🌸 大切な仲間の思い出" : "📖 仲間の3段ストーリー";
+
+    // Load _ans.webp ONLY when the modal opens
+    els.storyModalImgWrap.innerHTML = "";
+    if (question.answerImage) {
+      const img = document.createElement("img");
+      img.id = "storyModalImg";
+      img.className = "story-modal-img";
+      img.src = question.answerImage;
+      img.alt = question.name + "さんのスタンプ画像";
+      img.width = 96;
+      img.height = 96;
+      els.storyModalImgWrap.appendChild(img);
+      els.storyModalImgWrap.hidden = false;
+    } else {
+      els.storyModalImgWrap.hidden = true;
+    }
+
+    els.storyModalBadgeRow.innerHTML = "";
+    const statusPill = document.createElement("span");
+    if (isMem) {
+      statusPill.className = "met-pill met-pill--memorial";
+      statusPill.textContent = "🌸 思い出の仲間";
+    } else if (metIds.has(question.id)) {
+      statusPill.className = "met-pill met-pill--met";
+      statusPill.textContent = "✓ クイズで出会い済み";
+    } else {
+      statusPill.className = "met-pill met-pill--unmet";
+      statusPill.textContent = "まだクイズで未見";
+    }
+    els.storyModalBadgeRow.appendChild(statusPill);
+
+    els.storyModalKana.textContent = question.kana || "";
+    els.storyModalName.textContent = question.name + " さん";
+
+    if (isMem) {
+      els.storyModalCards.innerHTML = "";
+      els.storyModalCards.hidden = true;
+      els.storyModalMemorialText.textContent = question.memorialMessage || question.answerBio || "";
+      els.storyModalMemorialBox.hidden = false;
+      els.storyModalRevealBox.hidden = true;
+    } else {
+      els.storyModalMemorialBox.hidden = true;
+      const cnt = renderStorySectionsInto(els.storyModalCards, question);
+      if (cnt > 0) {
+        els.storyModalCards.hidden = false;
+      } else {
+        els.storyModalCards.hidden = true;
+        els.storyModalMemorialText.textContent = question.answerBio || "";
+        els.storyModalMemorialBox.hidden = false;
+      }
+
+      if (options.showReveal && question.revealNote) {
+        els.storyModalRevealNote.textContent = question.revealNote;
+        els.storyModalRevealBox.hidden = false;
+      } else {
+        els.storyModalRevealNote.textContent = "";
+        els.storyModalRevealBox.hidden = true;
+      }
+    }
+
+    els.storyModal.hidden = false;
+    document.body.classList.add("is-modal-open");
+    if (els.btnStoryModalClose) {
+      els.btnStoryModalClose.focus({ preventScroll: true });
+    }
+  }
+
+  function closeStoryModal() {
+    if (!els.storyModal || els.storyModal.hidden) return;
+    els.storyModal.hidden = true;
+    els.storyModalImgWrap.innerHTML = "";
+    document.body.classList.remove("is-modal-open");
+    if (modalTriggerEl && typeof modalTriggerEl.focus === "function") {
+      try {
+        modalTriggerEl.focus({ preventScroll: true });
+      } catch (_e) {}
+    }
+    modalTriggerEl = null;
+  }
+
+  function getCatalogTeaser(q) {
+    if (q.isMemorial) return q.memorialMessage || q.answerBio || "";
+    const st = q.story || {};
+    return st.now || st.career || st.school || q.answerBio || "";
+  }
+
+  function createCatalogCard(q) {
+    const isMem = Boolean(q.isMemorial);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "catalog-card" + (isMem ? " catalog-card--memorial" : "");
+    btn.dataset.memberId = q.id;
+
+    if (q.answerImage) {
+      const img = document.createElement("img");
+      img.className = "catalog-card-thumb";
+      img.src = q.answerImage;
+      img.alt = q.name + "さん";
+      img.loading = "lazy";
+      img.width = 68;
+      img.height = 68;
+      btn.appendChild(img);
+    }
+
+    const body = document.createElement("div");
+    body.className = "catalog-card-body";
+
+    const top = document.createElement("div");
+    top.className = "catalog-card-top";
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "catalog-card-name";
+    nameEl.textContent = q.name;
+    top.appendChild(nameEl);
+
+    const pill = document.createElement("span");
+    if (isMem) {
+      pill.className = "met-pill met-pill--memorial";
+      pill.textContent = "思い出";
+    } else if (metIds.has(q.id)) {
+      pill.className = "met-pill met-pill--met";
+      pill.textContent = "✓ 出会い済み";
+    } else {
+      pill.className = "met-pill met-pill--unmet";
+      pill.textContent = "未見";
+    }
+    top.appendChild(pill);
+
+    const kanaEl = document.createElement("div");
+    kanaEl.className = "catalog-card-kana";
+    kanaEl.textContent = q.kana || "";
+
+    const teaser = document.createElement("p");
+    teaser.className = "catalog-card-teaser";
+    teaser.textContent = getCatalogTeaser(q);
+
+    body.appendChild(top);
+    body.appendChild(kanaEl);
+    body.appendChild(teaser);
+
+    const arrow = document.createElement("span");
+    arrow.className = "catalog-card-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "›";
+
+    btn.appendChild(body);
+    btn.appendChild(arrow);
+
+    btn.addEventListener("click", function () {
+      openStoryModal(q, { showReveal: true, triggerEl: btn });
+    });
+
+    return btn;
+  }
+
+  function syncCatalogMetBadges() {
+    Array.from(els.catalogGrid.querySelectorAll(".catalog-card")).forEach(function (card) {
+      const id = card.dataset.memberId;
+      const pill = card.querySelector(".met-pill");
+      if (!pill || card.classList.contains("catalog-card--memorial")) return;
+      if (metIds.has(id)) {
+        pill.className = "met-pill met-pill--met";
+        pill.textContent = "✓ 出会い済み";
+      } else {
+        pill.className = "met-pill met-pill--unmet";
+        pill.textContent = "未見";
+      }
+    });
+  }
+
+  function buildCatalogCardsIfNeeded(datasetOverride) {
+    if (Array.isArray(datasetOverride)) {
+      catalogDatasetOverride = datasetOverride;
+    }
+    const src = Array.isArray(catalogDatasetOverride) ? catalogDatasetOverride : ALL_QUESTIONS;
+
+    const regularMembers = src
+      .filter(function (q) { return !q.isMemorial; })
+      .sort(function (a, b) { return (a.kana || "").localeCompare(b.kana || "", "ja"); });
+    const memorialMembers = src
+      .filter(function (q) { return Boolean(q.isMemorial); })
+      .sort(function (a, b) { return (a.kana || "").localeCompare(b.kana || "", "ja"); });
+
+    els.catalogGrid.innerHTML = "";
+    regularMembers.forEach(function (q) {
+      const card = createCatalogCard(q);
+      const st = q.story || {};
+      card.dataset.kanaRow = getKanaRow(q.kana);
+      card.dataset.searchHay = [q.name, q.kana, st.school, st.career, st.now, q.answerBio]
+        .join(" ")
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/\s+/g, "");
+      els.catalogGrid.appendChild(card);
+    });
+
+    els.catalogMemorialGrid.innerHTML = "";
+    if (memorialMembers.length > 0) {
+      memorialMembers.forEach(function (q) {
+        els.catalogMemorialGrid.appendChild(createCatalogCard(q));
+      });
+      els.catalogMemorialSection.hidden = false;
+    } else {
+      els.catalogMemorialSection.hidden = true;
+    }
+  }
+
+  function applyCatalogFilter() {
+    updateMetProgressUI();
+    syncCatalogMetBadges();
+
+    const normQuery = catalogState.query.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+    if (els.btnCatalogClearSearch) {
+      els.btnCatalogClearSearch.hidden = !catalogState.query.trim();
+    }
+
+    const cards = Array.from(els.catalogGrid.querySelectorAll(".catalog-card"));
+    let visibleCount = 0;
+    cards.forEach(function (card) {
+      const id = card.dataset.memberId;
+      let match = true;
+      if (catalogState.status === "met" && !metIds.has(id)) match = false;
+      if (catalogState.status === "unmet" && metIds.has(id)) match = false;
+      if (match && catalogState.row !== "all" && card.dataset.kanaRow !== catalogState.row) match = false;
+      if (match && normQuery && (card.dataset.searchHay || "").indexOf(normQuery) < 0) match = false;
+      card.hidden = !match;
+      if (match) visibleCount += 1;
+    });
+
+    els.catalogEmptyState.hidden = visibleCount > 0;
+    els.catalogResultCount.textContent =
+      visibleCount === cards.length
+        ? "全 " + cards.length + " 名を50音順で表示中"
+        : visibleCount + " / " + cards.length + " 名を表示中";
+  }
+
+  function renderCatalogList(datasetOverride) {
+    if (Array.isArray(datasetOverride) || els.catalogGrid.children.length === 0) {
+      buildCatalogCardsIfNeeded(datasetOverride);
+    }
+    applyCatalogFilter();
+  }
+
+  function openCatalogView(datasetOverride) {
+    catalogDatasetOverride = Array.isArray(datasetOverride) ? datasetOverride : null;
+    catalogState = { query: "", status: "all", row: "all" };
+    if (els.catalogSearchInput) els.catalogSearchInput.value = "";
+    if (els.resetMetFeedback) els.resetMetFeedback.hidden = true;
+    Array.from(els.catalogStatusTabs.querySelectorAll(".filter-chip")).forEach(function (b) {
+      const active = b.dataset.status === "all";
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
+    Array.from(els.catalogRowTabs.querySelectorAll(".filter-chip")).forEach(function (b) {
+      const active = b.dataset.row === "all";
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
+    showView("catalog");
+    buildCatalogCardsIfNeeded(catalogDatasetOverride);
+    applyCatalogFilter();
+  }
+
   /* -------------------- Event Wiring & Init -------------------- */
   function bindEvents() {
     els.btnSoundToggle.addEventListener("click", function () {
@@ -1408,18 +1902,88 @@
       });
     });
 
+    els.chkPreferUnmet.addEventListener("change", function () {
+      preferUnmet = els.chkPreferUnmet.checked;
+      safeStorageSet(PREFER_UNMET_KEY, preferUnmet ? "on" : "off");
+    });
+
     els.chkIncludeMemorial.addEventListener("change", function () {
       includeMemorial = els.chkIncludeMemorial.checked;
       updateAllCountLabel(ALL_QUESTIONS);
+      updateMetProgressUI();
     });
 
     els.btnStartQuiz.addEventListener("click", startQuiz);
+    els.btnOpenCatalog.addEventListener("click", function () { openCatalogView(); });
+    els.btnResultOpenCatalog.addEventListener("click", function () { openCatalogView(); });
+    els.btnCatalogBack.addEventListener("click", function () { showView("start"); });
     els.btnNextHint.addEventListener("click", handleUnlockNextHint);
     els.btnNextQuestion.addEventListener("click", handleNextQuestion);
     els.btnCopyResult.addEventListener("click", copyResultToClipboard);
     els.btnPlayAgain.addEventListener("click", startQuiz);
     els.btnBackToStart.addEventListener("click", function () {
       showView("start");
+    });
+
+    // Catalog search & filter events
+    els.catalogSearchInput.addEventListener("input", function () {
+      catalogState.query = els.catalogSearchInput.value || "";
+      renderCatalogList();
+    });
+
+    els.btnCatalogClearSearch.addEventListener("click", function () {
+      els.catalogSearchInput.value = "";
+      catalogState.query = "";
+      renderCatalogList();
+      els.catalogSearchInput.focus();
+    });
+
+    els.catalogStatusTabs.addEventListener("click", function (ev) {
+      const btn = ev.target.closest(".filter-chip");
+      if (!btn || !btn.dataset.status) return;
+      catalogState.status = btn.dataset.status;
+      Array.from(els.catalogStatusTabs.querySelectorAll(".filter-chip")).forEach(function (b) {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      renderCatalogList();
+    });
+
+    els.catalogRowTabs.addEventListener("click", function (ev) {
+      const btn = ev.target.closest(".filter-chip");
+      if (!btn || !btn.dataset.row) return;
+      catalogState.row = btn.dataset.row;
+      Array.from(els.catalogRowTabs.querySelectorAll(".filter-chip")).forEach(function (b) {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      renderCatalogList();
+    });
+
+    els.btnResetMetRecords.addEventListener("click", function () {
+      if (!window.confirm("この端末に保存されている「出会った仲間」の記録をリセットしますか？")) return;
+      metIds = new Set();
+      safeStorageRemove(MET_KEY);
+      updateMetProgressUI();
+      renderCatalogList();
+      els.resetMetFeedback.textContent = "✅ 出会った記録をリセットしました（0 / " + ALL_QUESTIONS.length + " 人）";
+      els.resetMetFeedback.hidden = false;
+    });
+
+    // Story detail modal close triggers (Top button, Bottom button, Backdrop tap, Escape key)
+    els.btnStoryModalClose.addEventListener("click", closeStoryModal);
+    els.btnStoryModalCloseBottom.addEventListener("click", closeStoryModal);
+    els.storyModal.addEventListener("click", function (ev) {
+      if (ev.target === els.storyModal) {
+        closeStoryModal();
+      }
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && !els.storyModal.hidden) {
+        closeStoryModal();
+      }
     });
   }
 
@@ -1434,9 +1998,17 @@
     soundEnabled = safeStorageGet(SOUND_KEY) === "on";
     const savedDiff = safeStorageGet(DIFF_KEY);
     selectedDifficulty = DIFFICULTIES[savedDiff] ? savedDiff : "normal";
+    const savedPreferUnmet = safeStorageGet(PREFER_UNMET_KEY);
+    // Default ON unless explicitly turned off by user
+    preferUnmet = savedPreferUnmet === null ? true : savedPreferUnmet === "on";
+    els.chkPreferUnmet.checked = preferUnmet;
+
+    metIds = loadMetIds();
+
     updateSoundUI();
     syncDifficultyButtons();
     syncMemorialToggleVisibility(ALL_QUESTIONS);
+    updateMetProgressUI();
     renderBestRecord();
     bindEvents();
     registerServiceWorker();
@@ -1451,6 +2023,9 @@
     buildMissFeedbackMessage: buildMissFeedbackMessage,
     syncMemorialToggleVisibility: syncMemorialToggleVisibility,
     getRankTier: getRankTier,
+    getMetIds: function () { return Array.from(metIds); },
+    selectSessionQuestions: selectSessionQuestions,
+    openCatalogWithDataset: function (ds) { openCatalogView(ds); },
     startCustomSession: function (questionsArr, diffKey) {
       const diff = getDifficultyConfig(diffKey || selectedDifficulty);
       session = {
