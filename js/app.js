@@ -4,7 +4,8 @@
   const ALL_QUESTIONS = Array.isArray(window.M10_QUIZ_DATA) ? window.M10_QUIZ_DATA : [];
   const SOUND_KEY = "m10_quiz_sound_v1";
   const BEST_KEY = "m10_quiz_best_v1";
-  const LETTERS = ["A", "B", "C", "D"];
+  const CHOICE_COUNT = 5;
+  const LETTERS = ["A", "B", "C", "D", "E"];
 
   // Reaction copy banks (regular questions)
   const REACTIONS = {
@@ -122,6 +123,8 @@
     answerKana: document.getElementById("answerKana"),
     answerName: document.getElementById("answerName"),
     answerScoreRow: document.getElementById("answerScoreRow"),
+    answerRevealBox: document.getElementById("answerRevealBox"),
+    answerRevealNote: document.getElementById("answerRevealNote"),
     answerBioHeading: document.getElementById("answerBioHeading"),
     answerBio: document.getElementById("answerBio"),
     btnNextQuestion: document.getElementById("btnNextQuestion"),
@@ -355,10 +358,20 @@
     els.countAllLabel.textContent = "全" + pool.length + "問";
   }
 
+  function countSharedTags(tagsA, tagsB) {
+    if (!Array.isArray(tagsA) || !Array.isArray(tagsB) || !tagsA.length || !tagsB.length) return 0;
+    const setA = new Set(tagsA);
+    let cnt = 0;
+    tagsB.forEach(function (t) {
+      if (setA.has(t)) cnt += 1;
+    });
+    return cnt;
+  }
+
   function buildChoices(question, dataset) {
     const src = Array.isArray(dataset) ? dataset : ALL_QUESTIONS;
     const byName = new Map(src.map(function (q) { return [q.name, q]; }));
-    // Regular questions strictly exclude isMemorial: true members from dummy distractors
+    // Regular questions strictly exclude isMemorial: true members from the 4 dummy distractor slots
     const allowedDistractorPool = src.filter(function (q) {
       if (q.name === question.name) return false;
       if (!question.isMemorial && q.isMemorial) return false;
@@ -368,23 +381,57 @@
     const chosen = [question];
     const usedNames = new Set([question.name]);
 
-    if (Array.isArray(question.distractors)) {
-      question.distractors.forEach(function (dName) {
-        if (chosen.length >= 4 || usedNames.has(dName)) return;
-        const item = byName.get(dName);
-        if (!item) return;
-        if (!question.isMemorial && item.isMemorial) return;
-        chosen.push(item);
-        usedNames.add(dName);
-      });
+    function tryAdd(item) {
+      if (!item || chosen.length >= CHOICE_COUNT || usedNames.has(item.name)) return false;
+      if (!question.isMemorial && item.isMemorial) return false;
+      chosen.push(item);
+      usedNames.add(item.name);
+      return true;
     }
 
+    // 1) Shuffled curated confusablePool (8 similar peers per question -> varied 5-choice sets)
+    const curatedRaw = Array.isArray(question.confusablePool)
+      ? question.confusablePool
+      : (Array.isArray(question.distractors) ? question.distractors : []);
+    const curatedItems = shuffle(
+      curatedRaw
+        .map(function (dName) { return byName.get(dName); })
+        .filter(function (item) {
+          return item && item.name !== question.name && (question.isMemorial || !item.isMemorial);
+        })
+    );
+
+    const primaryTake = Math.min(3, curatedItems.length);
+    for (let i = 0; i < primaryTake && chosen.length < CHOICE_COUNT; i++) {
+      tryAdd(curatedItems[i]);
+    }
+
+    // 2) Tag-based similar peers (adds extra variety across replays without random giveaways)
+    const tagScored = shuffle(allowedDistractorPool)
+      .map(function (item) {
+        return { item: item, overlap: countSharedTags(question.tags, item.tags) };
+      })
+      .filter(function (entry) { return entry.overlap > 0; })
+      .sort(function (a, b) { return b.overlap - a.overlap; });
+
+    const strongTagPeers = tagScored.filter(function (entry) {
+      return entry.overlap >= 2 && !usedNames.has(entry.item.name);
+    });
+    if (strongTagPeers.length > 0 && chosen.length < CHOICE_COUNT) {
+      const topBand = strongTagPeers.slice(0, Math.min(4, strongTagPeers.length));
+      tryAdd(pickOne(topBand).item);
+    }
+
+    // 3) Top up from remaining curated confusablePool, then remaining shared-tag peers, then fallback
+    for (let i = primaryTake; i < curatedItems.length && chosen.length < CHOICE_COUNT; i++) {
+      tryAdd(curatedItems[i]);
+    }
+    for (let i = 0; i < tagScored.length && chosen.length < CHOICE_COUNT; i++) {
+      tryAdd(tagScored[i].item);
+    }
     const fallback = shuffle(allowedDistractorPool);
-    for (let i = 0; i < fallback.length && chosen.length < 4; i++) {
-      if (!usedNames.has(fallback[i].name)) {
-        chosen.push(fallback[i]);
-        usedNames.add(fallback[i].name);
-      }
+    for (let i = 0; i < fallback.length && chosen.length < CHOICE_COUNT; i++) {
+      tryAdd(fallback[i]);
     }
 
     return shuffle(chosen);
@@ -487,13 +534,13 @@
       els.hintStageBadge.textContent = "思い出のヒント " + lvl + " / 3";
       els.hintPotentialPts.textContent = lvl === 1 ? "100点" : lvl === 2 ? "80点" : "60点";
     } else if (lvl === 1) {
-      els.hintStageBadge.textContent = "ヒント1（激ムズ・100点）";
+      els.hintStageBadge.textContent = "ヒント1（超激ムズ・100点）";
       els.hintPotentialPts.textContent = "いま正解で 100点！";
     } else if (lvl === 2) {
-      els.hintStageBadge.textContent = "ヒント2（ややムズ・80点）";
+      els.hintStageBadge.textContent = "ヒント2（激ムズ・80点）";
       els.hintPotentialPts.textContent = "いま正解で 80点！";
     } else {
-      els.hintStageBadge.textContent = "ヒント3（やさしい・60点）";
+      els.hintStageBadge.textContent = "ヒント3（中〜難・60点）";
       els.hintPotentialPts.textContent = "いま正解で 60点！";
     }
 
@@ -511,7 +558,7 @@
     els.hintsList.innerHTML = "";
     const labels = isMem
       ? ["思い出ヒント 1", "思い出ヒント 2", "思い出ヒント 3"]
-      : ["ヒント1（激ムズ）", "ヒント2（ややムズ）", "ヒント3（やさしい）"];
+      : ["ヒント1（超激ムズ）", "ヒント2（激ムズ）", "ヒント3（中〜難）"];
 
     for (let i = 0; i < lvl; i++) {
       const box = document.createElement("div");
@@ -551,8 +598,8 @@
         const cap = document.createElement("p");
         cap.className = "hint-img-caption";
         cap.textContent = lvl === 2
-          ? "ヒント2画像（強ぼかし加工）"
-          : "ヒント3画像（ぼかし加工・すこし鮮明に）";
+          ? "ヒント2画像（白黒・強ぼかし加工）"
+          : "ヒント3画像（低彩度・ぼかし加工）";
 
         els.hintImageWrap.appendChild(img);
         els.hintImageWrap.appendChild(cap);
@@ -573,14 +620,14 @@
       els.btnNextHint.disabled = false;
       els.btnNextHint.textContent = isMem
         ? "次の思い出ヒントを見る（80点）"
-        : "ヒント2を見る（80点・ぼかし画像あり）";
+        : "ヒント2を見る（80点・白黒ぼかし画像あり）";
       els.hintAllShownNote.hidden = true;
     } else if (lvl === 2) {
       els.btnNextHint.hidden = false;
       els.btnNextHint.disabled = false;
       els.btnNextHint.textContent = isMem
         ? "ヒント3を見る（60点）"
-        : "ヒント3を見る（60点・やさしいヒント）";
+        : "ヒント3を見る（60点・絞込ヒント）";
       els.hintAllShownNote.hidden = true;
     } else {
       els.btnNextHint.hidden = true;
@@ -833,6 +880,14 @@
     els.answerScoreRow.appendChild(p1);
     els.answerScoreRow.appendChild(p2);
 
+    if (!isMem && q.revealNote) {
+      els.answerRevealNote.textContent = q.revealNote;
+      els.answerRevealBox.hidden = false;
+    } else {
+      els.answerRevealNote.textContent = "";
+      els.answerRevealBox.hidden = true;
+    }
+
     els.answerBioHeading.textContent = isMem ? "思い出・追悼メッセージ" : "温かいミニ紹介";
     els.answerBio.textContent = isMem ? (q.memorialMessage || q.answerBio) : q.answerBio;
 
@@ -987,6 +1042,13 @@
 
       head.appendChild(meta);
       item.appendChild(head);
+
+      if (!q.isMemorial && q.revealNote) {
+        const rev = document.createElement("p");
+        rev.className = "review-reveal";
+        rev.textContent = "💡 種明かし：" + q.revealNote;
+        item.appendChild(rev);
+      }
 
       const bio = document.createElement("p");
       bio.className = "review-bio";

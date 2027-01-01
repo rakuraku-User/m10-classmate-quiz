@@ -42,7 +42,7 @@
         </h1>
         <p class="hero-lead">
           懐かしい高専時代の思い出や最新の近況、LINEスタンプのヒントから、<br class="br-pc">
-          あの同窓生を当てる 4択クイズです！
+          あの同窓生を当てる 5択クイズです！
         </p>
 
         <div class="rule-strip" aria-label="得点ルール">
@@ -122,7 +122,7 @@
       <!-- ヒントカード -->
       <article id="hintCard" class="panel-card hint-card">
         <div class="hint-header">
-          <span id="hintStageBadge" class="stage-badge stage-badge--1">ヒント1（激ムズ・100点）</span>
+          <span id="hintStageBadge" class="stage-badge stage-badge--1">ヒント1（超激ムズ・100点）</span>
           <span id="hintPotentialPts" class="pts-tag">いま正解で 100点！</span>
         </div>
 
@@ -136,15 +136,15 @@
 
         <div class="hint-actions">
           <button type="button" id="btnNextHint" class="btn-secondary btn-hint-unlock">
-            ヒント2を見る（80点・ぼかし画像あり）
+            ヒント2を見る（80点・白黒ぼかし画像あり）
           </button>
           <p id="hintAllShownNote" class="hint-all-note" hidden>
-            すべてのヒントを表示しました。4択から選んでみましょう！
+            すべてのヒントを表示しました。5択から選んでみましょう！
           </p>
         </div>
       </article>
 
-      <!-- 4択回答エリア -->
+      <!-- 5択回答エリア -->
       <section id="choicesSection" class="panel-card choices-card" aria-labelledby="choicesHeading">
         <h3 id="choicesHeading" class="choices-heading">この同窓生はだ〜れだ？</h3>
         <div id="choicesGrid" class="choices-grid"></div>
@@ -165,6 +165,11 @@
             <div id="answerName" class="answer-name"></div>
             <div id="answerScoreRow" class="answer-score-row"></div>
           </div>
+        </div>
+
+        <div id="answerRevealBox" class="answer-reveal-box" hidden>
+          <h4 class="answer-reveal-heading">💡 ヒントの種明かし</h4>
+          <p id="answerRevealNote" class="answer-reveal-note"></p>
         </div>
 
         <div class="answer-bio-box">
