@@ -6,6 +6,8 @@
   const BEST_KEY = "m10_quiz_best_v1";
   const CHOICE_COUNT = 5;
   const LETTERS = ["A", "B", "C", "D", "E"];
+  const MISS_PAUSE_MS = 800;
+  const TOAST_SHOW_MS = 850;
 
   // Reaction copy banks (regular questions)
   const REACTIONS = {
@@ -77,9 +79,16 @@
   let includeMemorial = true;
   let session = null;
   let confettiRaf = null;
+  let toastTimer = null;
+  let transitionTimer = null;
 
   // DOM refs
   const els = {
+    judgeToast: document.getElementById("judgeToast"),
+    judgeToastCard: document.getElementById("judgeToastCard"),
+    judgeToastTitle: document.getElementById("judgeToastTitle"),
+    judgeToastSub: document.getElementById("judgeToastSub"),
+
     viewStart: document.getElementById("viewStart"),
     viewQuiz: document.getElementById("viewQuiz"),
     viewResult: document.getElementById("viewResult"),
@@ -116,6 +125,9 @@
     choicesGrid: document.getElementById("choicesGrid"),
 
     answerCard: document.getElementById("answerCard"),
+    verdictBand: document.getElementById("verdictBand"),
+    verdictBandMain: document.getElementById("verdictBandMain"),
+    verdictBandCompare: document.getElementById("verdictBandCompare"),
     reactionBanner: document.getElementById("reactionBanner"),
     reactionTitle: document.getElementById("reactionTitle"),
     reactionSub: document.getElementById("reactionSub"),
@@ -216,20 +228,21 @@
         playTone(587.33, 0, 0.16, "triangle", 0.11);
         playTone(783.99, 0.08, 0.2, "triangle", 0.1);
       } else if (kind === "h1") {
-        playTone(523.25, 0, 0.14, "triangle", 0.15);
-        playTone(659.25, 0.09, 0.14, "triangle", 0.15);
-        playTone(783.99, 0.18, 0.16, "triangle", 0.15);
-        playTone(1046.5, 0.28, 0.38, "sine", 0.17);
+        // Joyful ascending chime for Hint 1 bullseye
+        playTone(659.25, 0, 0.12, "triangle", 0.14);
+        playTone(783.99, 0.08, 0.12, "triangle", 0.14);
+        playTone(1046.5, 0.17, 0.34, "sine", 0.16);
       } else if (kind === "ok") {
-        playTone(523.25, 0, 0.15, "triangle", 0.13);
-        playTone(783.99, 0.11, 0.26, "sine", 0.14);
+        // Clear 2-tone "Pin-Pon!" correct chime
+        playTone(783.99, 0, 0.13, "triangle", 0.14);
+        playTone(1046.5, 0.12, 0.28, "sine", 0.15);
       } else if (kind === "miss") {
-        // Soft, non-jarring gentle cue on Hint 1 / Hint 2 miss
-        playTone(392.0, 0, 0.11, "sine", 0.08);
-        playTone(329.63, 0.08, 0.16, "sine", 0.08);
+        // Distinct soft single low "bu" on Hint 1 / Hint 2 miss
+        playTone(207.65, 0, 0.17, "triangle", 0.1);
       } else if (kind === "ng") {
-        playTone(349.23, 0, 0.18, "sine", 0.1);
-        playTone(293.66, 0.14, 0.24, "sine", 0.1);
+        // Clearly descending 2-tone on Hint 3 final wrong
+        playTone(329.63, 0, 0.17, "triangle", 0.1);
+        playTone(246.94, 0.15, 0.26, "sine", 0.1);
       } else if (kind === "memorial") {
         playTone(440.0, 0, 0.35, "sine", 0.08);
         playTone(554.37, 0.18, 0.45, "sine", 0.08);
@@ -437,8 +450,52 @@
     return shuffle(chosen);
   }
 
+  function hideJudgeToast() {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    els.judgeToast.hidden = true;
+  }
+
+  function clearPendingTimers() {
+    if (transitionTimer) {
+      clearTimeout(transitionTimer);
+      transitionTimer = null;
+    }
+    hideJudgeToast();
+    if (session) {
+      session.isTransitioning = false;
+    }
+  }
+
+  function showJudgeToast(variant, titleText, subText, durationMs) {
+    hideJudgeToast();
+    els.judgeToastCard.className = "judge-toast-card judge-toast-card--" + variant;
+    els.judgeToastTitle.textContent = titleText;
+    if (subText) {
+      els.judgeToastSub.textContent = subText;
+      els.judgeToastSub.hidden = false;
+    } else {
+      els.judgeToastSub.textContent = "";
+      els.judgeToastSub.hidden = true;
+    }
+    els.judgeToast.hidden = false;
+    // Trigger CSS animation cleanly on consecutive calls
+    void els.judgeToastCard.offsetWidth;
+
+    const ms = typeof durationMs === "number" ? durationMs : TOAST_SHOW_MS;
+    if (ms > 0) {
+      toastTimer = setTimeout(function () {
+        els.judgeToast.hidden = true;
+        toastTimer = null;
+      }, ms);
+    }
+  }
+
   /* -------------------- View Switching -------------------- */
   function showView(viewName) {
+    clearPendingTimers();
     stopConfetti();
     els.viewStart.hidden = viewName !== "start";
     els.viewQuiz.hidden = viewName !== "quiz";
@@ -488,7 +545,9 @@
       index: 0,
       hintLevel: 1,
       answered: false,
+      isTransitioning: false,
       wrongChoices: new Set(),
+      lastWrongName: "",
       otetukiCount: 0,
       missFeedback: "",
       freshHintLevel: 0,
@@ -674,10 +733,13 @@
   }
 
   function renderCurrentQuestion() {
+    clearPendingTimers();
     const q = session.questions[session.index];
     session.hintLevel = 1;
     session.answered = false;
+    session.isTransitioning = false;
     session.wrongChoices = new Set();
+    session.lastWrongName = "";
     session.otetukiCount = 0;
     session.missFeedback = "";
     session.freshHintLevel = 0;
@@ -685,6 +747,7 @@
     // Clear any previous answer image immediately so it is never left in DOM
     els.answerImgWrap.innerHTML = "";
     els.answerCard.hidden = true;
+    els.answerCard.className = "panel-card answer-card";
 
     updateLiveMetrics();
     renderHints(q);
@@ -692,7 +755,7 @@
   }
 
   function handleUnlockNextHint() {
-    if (!session || session.answered || session.hintLevel >= 3) return;
+    if (!session || session.answered || session.isTransitioning || session.hintLevel >= 3) return;
     session.hintLevel += 1;
     session.missFeedback = "";
     session.freshHintLevel = session.hintLevel;
@@ -700,17 +763,28 @@
     renderHints(session.questions[session.index]);
   }
 
-  function buildMissFeedbackMessage(isMemorial, nextLevel, remainingCount) {
+  function buildMissFeedbackMessage(isMemorial, nextLevel, remainingCount, chosenName) {
     if (isMemorial) {
       if (nextLevel === 2) {
         return "別のヒントも見てみましょう。思い出ヒント2を開きました。";
       }
       return "最後のヒントも見てみましょう。思い出ヒント3を開きました。";
     }
+    const whoPrefix = chosenName ? "先ほど選んだ「" + chosenName + "さん」は不正解でした。" : "不正解でした。";
     if (nextLevel === 2) {
-      return "おしい！ちがいます。ヒント2を開きました！（残り" + remainingCount + "択・正解で80点）";
+      return "✕ " + whoPrefix + "ヒント2を開きました（残り" + remainingCount + "択・正解で80点）";
     }
-    return "おしい！もうひと息！最終ヒント（ヒント3）を開きました！（残り" + remainingCount + "択・正解で60点）";
+    return "✕ " + whoPrefix + "最終ヒント（ヒント3）を開きました（残り" + remainingCount + "択・正解で60点）";
+  }
+
+  function setChoiceStatusTag(btn, text, variant) {
+    let tag = btn.querySelector(".choice-status-tag");
+    if (!tag) {
+      tag = document.createElement("span");
+      btn.appendChild(tag);
+    }
+    tag.className = "choice-status-tag" + (variant ? " choice-status-tag--" + variant : "");
+    tag.textContent = text;
   }
 
   function markChoiceAsEliminated(chosenName, isMem) {
@@ -718,48 +792,107 @@
     buttons.forEach(function (btn) {
       if (btn.dataset.memberName !== chosenName) return;
       btn.disabled = true;
-      btn.classList.add(isMem ? "is-eliminated-memorial" : "is-eliminated");
-      if (!btn.querySelector(".choice-status-tag")) {
-        const tag = document.createElement("span");
-        tag.className = "choice-status-tag";
-        tag.textContent = isMem ? "確認済み" : "選択済み・ハズレ";
-        btn.appendChild(tag);
+      if (isMem) {
+        btn.classList.add("is-eliminated-memorial");
+        setChoiceStatusTag(btn, "確認済み", "memorial");
+      } else {
+        btn.classList.add("is-eliminated", "is-shake");
+        const letter = btn.querySelector(".choice-letter");
+        if (letter) letter.textContent = "✕";
+        setChoiceStatusTag(btn, "不正解", "ng");
       }
     });
   }
 
+  function setTemporaryChoiceLock(locked) {
+    const buttons = Array.from(els.choicesGrid.querySelectorAll(".choice-btn"));
+    buttons.forEach(function (btn) {
+      const mName = btn.dataset.memberName;
+      if (locked) {
+        btn.classList.add("is-temp-locked");
+        if (!btn.disabled) {
+          btn.disabled = true;
+          btn.dataset.tempLocked = "1";
+        }
+      } else {
+        btn.classList.remove("is-temp-locked", "is-shake");
+        if (btn.dataset.tempLocked === "1") {
+          delete btn.dataset.tempLocked;
+          if (!session || (!session.answered && !session.wrongChoices.has(mName))) {
+            btn.disabled = false;
+          }
+        }
+      }
+    });
+    if (els.btnNextHint && !els.btnNextHint.hidden) {
+      els.btnNextHint.disabled = Boolean(locked);
+    }
+  }
+
   function handleChoiceSelect(chosenName) {
-    if (!session || session.answered) return;
+    if (!session || session.answered || session.isTransitioning) return;
     if (session.wrongChoices.has(chosenName)) return;
 
     const q = session.questions[session.index];
     const isCorrect = chosenName === q.name;
     const isMem = Boolean(q.isMemorial);
 
-    // Wrong on Hint 1 or Hint 2 -> NEVER reveal answer; eliminate choice & auto-open next hint!
+    // Wrong on Hint 1 or Hint 2 -> NEVER reveal answer!
+    // 1) Immediately show judgment toast + mark chosen button as bold red ✕ (or calm memorial)
+    // 2) Lock other buttons briefly (~0.8s pause) so player sees the judgment before scrolling
+    // 3) Unlock next hint (H2/H3), show fixed feedback banner, and scroll smoothly to hint card
     if (!isCorrect && session.hintLevel < 3) {
+      session.isTransitioning = true;
       session.wrongChoices.add(chosenName);
+      session.lastWrongName = chosenName;
       session.otetukiCount += 1;
-      session.hintLevel += 1;
-      session.freshHintLevel = session.hintLevel;
-
-      const remainingCount = Math.max(1, session.currentChoices.length - session.wrongChoices.size);
-      session.missFeedback = buildMissFeedbackMessage(isMem, session.hintLevel, remainingCount);
 
       markChoiceAsEliminated(chosenName, isMem);
+      setTemporaryChoiceLock(true);
       playSound(isMem ? "memorial" : "miss");
-      renderHints(q);
 
-      // Gently scroll hint card into view so newly revealed hint & banner are immediately visible on mobile
-      els.hintCard.scrollIntoView({
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
-        block: "start"
-      });
+      if (isMem) {
+        showJudgeToast(
+          "memorial",
+          "別のヒントも見てみましょう",
+          "思い出ヒント" + (session.hintLevel + 1) + "を開きます",
+          MISS_PAUSE_MS
+        );
+      } else {
+        showJudgeToast(
+          "ng",
+          "✕ 不正解！次のヒントを開きます",
+          "選んだ「" + chosenName + "さん」はハズレでした",
+          MISS_PAUSE_MS
+        );
+      }
+
+      const targetIndex = session.index;
+      transitionTimer = setTimeout(function () {
+        transitionTimer = null;
+        if (!session || session.index !== targetIndex || session.answered) return;
+
+        session.hintLevel += 1;
+        session.freshHintLevel = session.hintLevel;
+        session.isTransitioning = false;
+
+        const remainingCount = Math.max(1, session.currentChoices.length - session.wrongChoices.size);
+        session.missFeedback = buildMissFeedbackMessage(isMem, session.hintLevel, remainingCount, chosenName);
+
+        renderHints(q);
+        setTemporaryChoiceLock(false);
+
+        els.hintCard.scrollIntoView({
+          behavior: prefersReducedMotion() ? "auto" : "smooth",
+          block: "start"
+        });
+      }, MISS_PAUSE_MS);
       return;
     }
 
     // Correct (at H1/H2/H3) OR Final Wrong (at H3) -> finish question & reveal answer
     session.answered = true;
+    session.isTransitioning = false;
     session.missFeedback = "";
     session.freshHintLevel = 0;
 
@@ -775,27 +908,48 @@
       points: points
     });
 
-    // Update choice button visual states
+    // Update choice button visual states clearly with color + large symbol + badge label
     const buttons = Array.from(els.choicesGrid.querySelectorAll(".choice-btn"));
     buttons.forEach(function (btn) {
       btn.disabled = true;
+      btn.classList.remove("is-temp-locked", "is-shake");
+      delete btn.dataset.tempLocked;
       const mName = btn.dataset.memberName;
+      const letter = btn.querySelector(".choice-letter");
+
       if (isMem) {
         if (mName === q.name) {
           btn.classList.add("is-memorial-selected");
+          setChoiceStatusTag(btn, "思い出の仲間", "memorial");
         } else if (!session.wrongChoices.has(mName)) {
           btn.classList.add("is-dimmed");
         }
       } else {
         if (mName === q.name) {
           btn.classList.add("is-correct");
+          if (letter) letter.textContent = "⭕";
+          setChoiceStatusTag(btn, "正解！", "ok");
         } else if (mName === chosenName && !isCorrect) {
           btn.classList.add("is-wrong");
-        } else if (!session.wrongChoices.has(mName)) {
+          if (letter) letter.textContent = "✕";
+          setChoiceStatusTag(btn, "不正解", "ng");
+        } else if (session.wrongChoices.has(mName)) {
+          // Keep previously eliminated buttons clearly marked red ✕
+        } else {
           btn.classList.add("is-dimmed");
         }
       }
     });
+
+    // Instant upper-center judgment toast on final decision
+    if (isMem) {
+      showJudgeToast("memorial", "大切な思い出を確認しました", "", TOAST_SHOW_MS);
+    } else if (isCorrect) {
+      const okTitle = session.hintLevel === 1 ? "⭕ 一発大正解！" : "⭕ 大正解！";
+      showJudgeToast("ok", okTitle, "ヒント" + session.hintLevel + "で的中！ ＋" + points + "点", TOAST_SHOW_MS);
+    } else {
+      showJudgeToast("ng", "✕ 残念！不正解です", "答えを表示します", TOAST_SHOW_MS);
+    }
 
     // Hide hint unlock controls and miss banner after final answer
     els.missFeedbackBanner.hidden = true;
@@ -803,11 +957,45 @@
     els.hintAllShownNote.hidden = true;
 
     updateLiveMetrics();
-    renderAnswerReveal(q, isCorrect, points, session.otetukiCount);
+    renderAnswerReveal(q, chosenName, isCorrect, points, session.otetukiCount);
   }
 
-  function renderAnswerReveal(q, isCorrect, points, otetukiCount) {
+  function renderAnswerReveal(q, chosenName, isCorrect, points, otetukiCount) {
     const isMem = Boolean(q.isMemorial);
+
+    // Clear top verdict band on Answer Card
+    els.answerCard.className = "panel-card answer-card " + (
+      isMem ? "is-verdict-memorial" : (isCorrect ? "is-verdict-ok" : "is-verdict-ng")
+    );
+    els.verdictBandCompare.innerHTML = "";
+    if (isMem) {
+      els.verdictBand.className = "verdict-band verdict-band--memorial";
+      els.verdictBandMain.textContent = isCorrect ? "思い出を確認しました（＋" + points + "点）" : "大切な仲間の思い出";
+      els.verdictBandCompare.hidden = true;
+    } else if (isCorrect) {
+      els.verdictBand.className = "verdict-band verdict-band--ok";
+      els.verdictBandMain.textContent = "⭕ 正解！ ＋" + points + "点";
+      els.verdictBandCompare.hidden = true;
+    } else {
+      els.verdictBand.className = "verdict-band verdict-band--ng";
+      els.verdictBandMain.textContent = "✕ 不正解（0点）";
+
+      const spWrong = document.createElement("span");
+      spWrong.className = "verdict-compare-wrong";
+      spWrong.textContent = "あなたが選んだのは「" + chosenName + "さん」";
+
+      const spSep = document.createElement("span");
+      spSep.textContent = " ／ ";
+
+      const spRight = document.createElement("span");
+      spRight.className = "verdict-compare-right";
+      spRight.textContent = "正解は「" + q.name + "さん」";
+
+      els.verdictBandCompare.appendChild(spWrong);
+      els.verdictBandCompare.appendChild(spSep);
+      els.verdictBandCompare.appendChild(spRight);
+      els.verdictBandCompare.hidden = false;
+    }
 
     if (isMem) {
       // Calm, respectful tone regardless of correct/incorrect
@@ -983,15 +1171,33 @@
     els.copyPreviewText.textContent = shareText;
     els.copyFeedback.hidden = true;
 
-    // Render per-question review list
+    // Render per-question review list with prominent ⭕/✕ badges & colored left border
     els.reviewList.innerHTML = "";
     session.history.forEach(function (h, i) {
       const q = h.question;
       const item = document.createElement("article");
-      item.className = "review-item";
+      item.className = "review-item " + (
+        q.isMemorial ? "review-item--memorial" : (h.isCorrect ? "review-item--ok" : "review-item--ng")
+      );
 
       const head = document.createElement("div");
       head.className = "review-item-head";
+
+      const mark = document.createElement("span");
+      if (q.isMemorial) {
+        mark.className = "review-mark review-mark--memorial";
+        mark.textContent = "✿";
+        mark.setAttribute("aria-label", "思い出");
+      } else if (h.isCorrect) {
+        mark.className = "review-mark review-mark--ok";
+        mark.textContent = "⭕";
+        mark.setAttribute("aria-label", "正解");
+      } else {
+        mark.className = "review-mark review-mark--ng";
+        mark.textContent = "✕";
+        mark.setAttribute("aria-label", "不正解");
+      }
+      head.appendChild(mark);
 
       if (q.answerImage) {
         const img = document.createElement("img");
@@ -1019,10 +1225,10 @@
       } else if (h.isCorrect) {
         tag.className = "review-tag review-tag--ok";
         const otTxt = h.otetukiCount > 0 ? "（" + h.otetukiCount + "回おてつき）" : "";
-        tag.textContent = "ヒント" + h.hintLevel + "で正解・" + h.points + "点" + otTxt;
+        tag.textContent = "⭕ ヒント" + h.hintLevel + "で正解・" + h.points + "点" + otTxt;
       } else {
         tag.className = "review-tag review-tag--ng";
-        tag.textContent = "不正解・0点";
+        tag.textContent = "✕ 不正解・0点";
       }
 
       badges.appendChild(qnum);
@@ -1161,7 +1367,25 @@
     buildChoices: buildChoices,
     buildMissFeedbackMessage: buildMissFeedbackMessage,
     syncMemorialToggleVisibility: syncMemorialToggleVisibility,
-    getRankTier: getRankTier
+    getRankTier: getRankTier,
+    startCustomSession: function (questionsArr) {
+      session = {
+        questions: questionsArr,
+        index: 0,
+        hintLevel: 1,
+        answered: false,
+        isTransitioning: false,
+        wrongChoices: new Set(),
+        lastWrongName: "",
+        otetukiCount: 0,
+        missFeedback: "",
+        freshHintLevel: 0,
+        currentChoices: [],
+        history: []
+      };
+      showView("quiz");
+      renderCurrentQuestion();
+    }
   };
 
   init();

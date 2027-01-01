@@ -17,6 +17,14 @@
 <body>
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
+  <!-- 回答直後の判定ポップ（画面中央上部・操作を邪魔しない短い表示） -->
+  <div id="judgeToast" class="judge-toast" role="alert" aria-live="assertive" hidden>
+    <div id="judgeToastCard" class="judge-toast-card">
+      <div id="judgeToastTitle" class="judge-toast-title"></div>
+      <div id="judgeToastSub" class="judge-toast-sub" hidden></div>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="topbar-inner">
       <button type="button" id="btnHomeLogo" class="brand-btn" aria-label="スタート画面にもどる">
@@ -152,6 +160,11 @@
 
       <!-- 回答後の答え合わせ・ミニ紹介カード（回答するまで非表示・無加工画像も回答後にのみ生成） -->
       <section id="answerCard" class="panel-card answer-card" hidden aria-live="polite">
+        <div id="verdictBand" class="verdict-band">
+          <div id="verdictBandMain" class="verdict-band-main"></div>
+          <div id="verdictBandCompare" class="verdict-band-compare" hidden></div>
+        </div>
+
         <div id="reactionBanner" class="reaction-banner">
           <div id="reactionTitle" class="reaction-title"></div>
           <div id="reactionSub" class="reaction-sub"></div>
