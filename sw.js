@@ -1,4 +1,4 @@
-const CACHE_NAME = 'm10-classmate-quiz-v4';
+const CACHE_NAME = 'm10-classmate-quiz-v5';
 // Intentionally cache ONLY the app shell on install (never prefetch img/ assets)
 const SHELL_ASSETS = [
   './',

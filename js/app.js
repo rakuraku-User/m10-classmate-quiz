@@ -4,10 +4,37 @@
   const ALL_QUESTIONS = Array.isArray(window.M10_QUIZ_DATA) ? window.M10_QUIZ_DATA : [];
   const SOUND_KEY = "m10_quiz_sound_v1";
   const BEST_KEY = "m10_quiz_best_v1";
-  const CHOICE_COUNT = 5;
+  const DIFF_KEY = "m10_quiz_diff_v5";
   const LETTERS = ["A", "B", "C", "D", "E"];
   const MISS_PAUSE_MS = 800;
   const TOAST_SHOW_MS = 850;
+
+  const DIFFICULTIES = {
+    easy: {
+      key: "easy",
+      label: "やさしめ",
+      choiceCount: 4,
+      fullLabel: "やさしめ（4択）",
+      h2Caption: "ヒント2画像（白黒・ぼかし加工）",
+      h3Caption: "ヒント3画像（ぼかし加工）"
+    },
+    normal: {
+      key: "normal",
+      label: "ふつう",
+      choiceCount: 5,
+      fullLabel: "ふつう（5択）",
+      h2Caption: "ヒント2画像（白黒・強ぼかし加工）",
+      h3Caption: "ヒント3画像（低彩度・ぼかし加工）"
+    },
+    hard: {
+      key: "hard",
+      label: "激ムズ",
+      choiceCount: 5,
+      fullLabel: "激ムズ（5択）",
+      h2Caption: "ヒント2画像（白黒・超強ぼかし加工）",
+      h3Caption: "ヒント3画像（低彩度・強ぼかし加工）"
+    }
+  };
 
   // Reaction copy banks (regular questions)
   const REACTIONS = {
@@ -75,6 +102,7 @@
   // State
   let soundEnabled = false; // Default OFF per spec
   let audioCtx = null;
+  let selectedDifficulty = "normal";
   let selectedCount = "10";
   let includeMemorial = true;
   let session = null;
@@ -97,6 +125,7 @@
     soundIcon: document.getElementById("soundIcon"),
     soundLabel: document.getElementById("soundLabel"),
 
+    diffBtns: Array.from(document.querySelectorAll(".diff-btn")),
     countBtns: Array.from(document.querySelectorAll(".count-btn")),
     countAllLabel: document.getElementById("countAllLabel"),
     memorialToggleWrap: document.getElementById("memorialToggleWrap"),
@@ -107,6 +136,7 @@
 
     qCurrentNum: document.getElementById("qCurrentNum"),
     qTotalNum: document.getElementById("qTotalNum"),
+    quizDifficultyBadge: document.getElementById("quizDifficultyBadge"),
     liveAccuracy: document.getElementById("liveAccuracy"),
     liveAvgScore: document.getElementById("liveAvgScore"),
     progressBar: document.getElementById("progressBar"),
@@ -141,6 +171,7 @@
     answerBio: document.getElementById("answerBio"),
     btnNextQuestion: document.getElementById("btnNextQuestion"),
 
+    resultDifficultyBadge: document.getElementById("resultDifficultyBadge"),
     rankBadge: document.getElementById("rankBadge"),
     resultTitle: document.getElementById("resultTitle"),
     rankMessage: document.getElementById("rankMessage"),
@@ -381,10 +412,36 @@
     return cnt;
   }
 
-  function buildChoices(question, dataset) {
+  function getDifficultyConfig(key) {
+    return DIFFICULTIES[key] || DIFFICULTIES.normal;
+  }
+
+  function resolveHintImage(question, diffKey, level) {
+    if (!question || !question.hintImages) return "";
+    const prop = level === 2 ? "h2" : "h3";
+    const byDiff = question.hintImages[diffKey];
+    if (byDiff && typeof byDiff[prop] === "string") {
+      return byDiff[prop];
+    }
+    if (typeof question.hintImages[prop] === "string") {
+      return question.hintImages[prop];
+    }
+    return "";
+  }
+
+  function syncDifficultyButtons() {
+    els.diffBtns.forEach(function (btn) {
+      const sel = btn.dataset.difficulty === selectedDifficulty;
+      btn.classList.toggle("is-selected", sel);
+      btn.setAttribute("aria-pressed", String(sel));
+    });
+  }
+
+  function buildChoices(question, dataset, choiceCount) {
     const src = Array.isArray(dataset) ? dataset : ALL_QUESTIONS;
+    const targetCount = typeof choiceCount === "number" && choiceCount >= 2 ? choiceCount : 5;
     const byName = new Map(src.map(function (q) { return [q.name, q]; }));
-    // Regular questions strictly exclude isMemorial: true members from the 4 dummy distractor slots
+    // Regular questions strictly exclude isMemorial: true members from dummy distractor slots
     const allowedDistractorPool = src.filter(function (q) {
       if (q.name === question.name) return false;
       if (!question.isMemorial && q.isMemorial) return false;
@@ -395,14 +452,14 @@
     const usedNames = new Set([question.name]);
 
     function tryAdd(item) {
-      if (!item || chosen.length >= CHOICE_COUNT || usedNames.has(item.name)) return false;
+      if (!item || chosen.length >= targetCount || usedNames.has(item.name)) return false;
       if (!question.isMemorial && item.isMemorial) return false;
       chosen.push(item);
       usedNames.add(item.name);
       return true;
     }
 
-    // 1) Shuffled curated confusablePool (8 similar peers per question -> varied 5-choice sets)
+    // 1) Shuffled curated confusablePool (8 similar peers per question -> varied 4/5-choice sets)
     const curatedRaw = Array.isArray(question.confusablePool)
       ? question.confusablePool
       : (Array.isArray(question.distractors) ? question.distractors : []);
@@ -414,8 +471,8 @@
         })
     );
 
-    const primaryTake = Math.min(3, curatedItems.length);
-    for (let i = 0; i < primaryTake && chosen.length < CHOICE_COUNT; i++) {
+    const primaryTake = Math.min(Math.max(1, targetCount - 2), curatedItems.length);
+    for (let i = 0; i < primaryTake && chosen.length < targetCount; i++) {
       tryAdd(curatedItems[i]);
     }
 
@@ -430,20 +487,20 @@
     const strongTagPeers = tagScored.filter(function (entry) {
       return entry.overlap >= 2 && !usedNames.has(entry.item.name);
     });
-    if (strongTagPeers.length > 0 && chosen.length < CHOICE_COUNT) {
+    if (strongTagPeers.length > 0 && chosen.length < targetCount) {
       const topBand = strongTagPeers.slice(0, Math.min(4, strongTagPeers.length));
       tryAdd(pickOne(topBand).item);
     }
 
     // 3) Top up from remaining curated confusablePool, then remaining shared-tag peers, then fallback
-    for (let i = primaryTake; i < curatedItems.length && chosen.length < CHOICE_COUNT; i++) {
+    for (let i = primaryTake; i < curatedItems.length && chosen.length < targetCount; i++) {
       tryAdd(curatedItems[i]);
     }
-    for (let i = 0; i < tagScored.length && chosen.length < CHOICE_COUNT; i++) {
+    for (let i = 0; i < tagScored.length && chosen.length < targetCount; i++) {
       tryAdd(tagScored[i].item);
     }
     const fallback = shuffle(allowedDistractorPool);
-    for (let i = 0; i < fallback.length && chosen.length < CHOICE_COUNT; i++) {
+    for (let i = 0; i < fallback.length && chosen.length < targetCount; i++) {
       tryAdd(fallback[i]);
     }
 
@@ -536,11 +593,14 @@
 
   /* -------------------- Quiz Session Flow -------------------- */
   function startQuiz() {
+    const diff = getDifficultyConfig(selectedDifficulty);
     const allowMemorial = !els.memorialToggleWrap.hidden && includeMemorial;
     const pool = shuffle(getQuestionPool(ALL_QUESTIONS, allowMemorial));
     const desired = selectedCount === "all" ? pool.length : Math.min(Number(selectedCount) || 10, pool.length);
 
     session = {
+      difficulty: diff.key,
+      difficultyConfig: diff,
       questions: pool.slice(0, desired),
       index: 0,
       hintLevel: 1,
@@ -554,6 +614,9 @@
       currentChoices: [],
       history: []
     };
+
+    els.quizDifficultyBadge.className = "diff-pill diff-pill--" + diff.key;
+    els.quizDifficultyBadge.textContent = diff.fullLabel;
 
     showView("quiz");
     renderCurrentQuestion();
@@ -637,14 +700,15 @@
       els.hintsList.appendChild(box);
     }
 
-    // Processed hint image handling:
+    // Processed hint image handling (load ONLY the active difficulty's H2 or H3 image on unlock; zero prefetch):
     // Hint 1 -> NO image at all (empty & hidden).
     // Memorial -> NO harsh mosaic image (text-first respectful tone).
-    // Hint 2 -> qXX_h2.webp ONLY.
-    // Hint 3 -> qXX_h3.webp ONLY.
+    // Hint 2 -> selected difficulty's h2 ONLY.
+    // Hint 3 -> selected difficulty's h3 ONLY.
+    const diff = session.difficultyConfig || getDifficultyConfig(selectedDifficulty);
     els.hintImageWrap.innerHTML = "";
     if (!isMem && lvl >= 2 && question.hintImages) {
-      const imgSrc = lvl === 2 ? question.hintImages.h2 : question.hintImages.h3;
+      const imgSrc = resolveHintImage(question, diff.key, lvl);
       if (imgSrc) {
         const img = document.createElement("img");
         img.id = "hintImg";
@@ -656,9 +720,7 @@
 
         const cap = document.createElement("p");
         cap.className = "hint-img-caption";
-        cap.textContent = lvl === 2
-          ? "ヒント2画像（白黒・強ぼかし加工）"
-          : "ヒント3画像（低彩度・ぼかし加工）";
+        cap.textContent = lvl === 2 ? diff.h2Caption : diff.h3Caption;
 
         els.hintImageWrap.appendChild(img);
         els.hintImageWrap.appendChild(cap);
@@ -690,13 +752,15 @@
       els.hintAllShownNote.hidden = true;
     } else {
       els.btnNextHint.hidden = true;
+      els.hintAllShownNote.textContent = "すべてのヒントを表示しました。" + diff.choiceCount + "択から選んでみましょう！";
       els.hintAllShownNote.hidden = false;
     }
   }
 
   function renderChoices(question) {
+    const diff = session.difficultyConfig || getDifficultyConfig(selectedDifficulty);
     els.choicesGrid.innerHTML = "";
-    session.currentChoices = buildChoices(question, ALL_QUESTIONS);
+    session.currentChoices = buildChoices(question, ALL_QUESTIONS, diff.choiceCount);
 
     session.currentChoices.forEach(function (member, idx) {
       const btn = document.createElement("button");
@@ -1105,7 +1169,7 @@
     return RANK_TIERS[RANK_TIERS.length - 1];
   }
 
-  function buildShareText(tier, accuracyPct, score100, correctCount, total, counts) {
+  function buildShareText(diff, tier, accuracyPct, score100, correctCount, total, counts) {
     const emojiRow = session.history.map(function (h) {
       if (!h.isCorrect) return "⬜";
       if (h.hintLevel === 1) return "🏆";
@@ -1115,6 +1179,7 @@
 
     return [
       "🎉「この人だ〜れだ？ 10期生クイズ」結果発表！",
+      "【難易度：" + diff.fullLabel + "】",
       "🏅 ランク：" + tier.rank + "【" + tier.title + "】",
       "✅ 正解率：" + accuracyPct + "%（" + correctCount + "/" + total + "問）",
       "💯 総合得点：" + score100 + "点 / 100点満点",
@@ -1127,6 +1192,7 @@
   function renderResultScreen() {
     showView("result");
 
+    const diff = session.difficultyConfig || getDifficultyConfig(selectedDifficulty);
     const total = session.history.length;
     const correctCount = session.history.filter(function (h) { return h.isCorrect; }).length;
     const sumPoints = session.history.reduce(function (acc, h) { return acc + h.points; }, 0);
@@ -1145,6 +1211,8 @@
     saveBestRecord(accuracyPct, score100);
     renderBestRecord();
 
+    els.resultDifficultyBadge.className = "result-diff-badge result-diff-badge--" + diff.key;
+    els.resultDifficultyBadge.textContent = "難易度：" + diff.fullLabel;
     els.rankBadge.className = "rank-badge rank-badge--" + tier.rank;
     els.rankBadge.textContent = tier.rank;
     els.resultTitle.textContent = tier.title;
@@ -1167,7 +1235,7 @@
       els.resBreakdown.appendChild(span);
     });
 
-    const shareText = buildShareText(tier, accuracyPct, score100, correctCount, total, counts);
+    const shareText = buildShareText(diff, tier, accuracyPct, score100, correctCount, total, counts);
     els.copyPreviewText.textContent = shareText;
     els.copyFeedback.hidden = true;
 
@@ -1319,6 +1387,16 @@
       showView("start");
     });
 
+    els.diffBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const nextKey = btn.dataset.difficulty;
+        if (!DIFFICULTIES[nextKey]) return;
+        selectedDifficulty = nextKey;
+        safeStorageSet(DIFF_KEY, selectedDifficulty);
+        syncDifficultyButtons();
+      });
+    });
+
     els.countBtns.forEach(function (btn) {
       btn.addEventListener("click", function () {
         selectedCount = btn.dataset.count || "10";
@@ -1354,7 +1432,10 @@
   function init() {
     // Sound defaults strictly to OFF unless previously enabled by user
     soundEnabled = safeStorageGet(SOUND_KEY) === "on";
+    const savedDiff = safeStorageGet(DIFF_KEY);
+    selectedDifficulty = DIFFICULTIES[savedDiff] ? savedDiff : "normal";
     updateSoundUI();
+    syncDifficultyButtons();
     syncMemorialToggleVisibility(ALL_QUESTIONS);
     renderBestRecord();
     bindEvents();
@@ -1364,12 +1445,17 @@
   // Expose pure helpers for automated verification (does not alter gameplay)
   window.__M10_QUIZ_TEST_API__ = {
     getSession: function () { return session; },
+    getDifficultyConfig: getDifficultyConfig,
+    resolveHintImage: resolveHintImage,
     buildChoices: buildChoices,
     buildMissFeedbackMessage: buildMissFeedbackMessage,
     syncMemorialToggleVisibility: syncMemorialToggleVisibility,
     getRankTier: getRankTier,
-    startCustomSession: function (questionsArr) {
+    startCustomSession: function (questionsArr, diffKey) {
+      const diff = getDifficultyConfig(diffKey || selectedDifficulty);
       session = {
+        difficulty: diff.key,
+        difficultyConfig: diff,
         questions: questionsArr,
         index: 0,
         hintLevel: 1,
@@ -1383,6 +1469,8 @@
         currentChoices: [],
         history: []
       };
+      els.quizDifficultyBadge.className = "diff-pill diff-pill--" + diff.key;
+      els.quizDifficultyBadge.textContent = diff.fullLabel;
       showView("quiz");
       renderCurrentQuestion();
     }

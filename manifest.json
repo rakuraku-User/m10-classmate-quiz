@@ -1,7 +1,7 @@
 {
   "name": "この人だ〜れだ？ 10期生クイズ",
   "short_name": "10期生クイズ",
-  "description": "有明工業高等専門学校 機械工学科10期生向けの同窓生当て5択クイズWebアプリ",
+  "description": "有明工業高等専門学校 機械工学科10期生向けの同窓生当て選択クイズWebアプリ（やさしめ・ふつう・激ムズの3難易度対応）",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

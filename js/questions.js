@@ -1,21 +1,21 @@
 /**
- * 「この人だ〜れだ？ 10期生クイズ」v3 問題データ（全26問・5択難化版）
+ * 「この人だ〜れだ？ 10期生クイズ」v5 問題データ（全26問・3段階難易度対応）
  *
  * - すべての画像は事前に Exif を削除し、本人名や元スタンプIDが推測できない連番 ID（q01〜q26）へ分離済み。
- * - 差し替え画像のキャッシュ更新のため、すべての画像URLに `?v=3` を付与しています（事前先読みなし）。
- * - ヒント1：文字のみ（超激ムズ・ひらめき枠）
- * - ヒント2：文字＋白黒・超強加工ヒント画像（qXX_h2.webp?v=3）
- * - ヒント3：文字＋低彩度・強加工ヒント画像（qXX_h3.webp?v=3）
- * - 回答後：無加工スタンプ画像（qXX_ans.webp?v=3）＋ヒントの種明かし＋温かいミニ紹介
+ * - 難易度別の事前加工ヒント画像（`?v=5` 付与・ヒント解放時に選択難度の1枚のみ読込、他難度や答え画像は先読みなし）：
+ *   - easy（やさしめ・4択）：案B（qXX_h2_easy.webp / qXX_h3_easy.webp）
+ *   - normal（ふつう・5択・初期選択）：案A（qXX_h2_normal.webp / qXX_h3_normal.webp）
+ *   - hard（激ムズ・5択）：現行v3（qXX_h2.webp / qXX_h3.webp）
+ * - 回答後のみ無加工スタンプ画像（qXX_ans.webp?v=3）＋ヒントの種明かし＋温かいミニ紹介を表示します。
  * - 各問に類似誤答タグ（tags）および紛らわしい候補プール（confusablePool：8名）を持たせ、
- *   5択（正解1名＋誤答4名）をシャッフル生成します。
+ *   難易度に応じた4択または5択をシャッフル生成します。
  *
  * 【将来の拡張（ご逝去4名・保留6名の追加方法）】
  * 1. ご逝去された4名（坂本義和さん・佐々木泰俊さん・野田茂美さん・宮川明博さん）を追加する場合は、
  *    `isMemorial: true` とし、`memorialMessage` に温かい追悼・思い出メッセージを設定してください。
  *    `hintImages` は `null`（文字ヒント中心）を推奨します。
  * 2. `isMemorial: true` の問題が1件以上含まれると、スタート画面の「思い出の4名も含めて出題する / 含めない」
- *    切替トグルが自動で表示されます。また通常問題の誤答4枠には `isMemorial: true` の方は自動で除外されます。
+ *    切替トグルが自動で表示されます。また通常問題の誤答枠には `isMemorial: true` の方は自動で除外されます。
  */
 window.M10_QUIZ_DATA = [
   {
@@ -29,8 +29,18 @@ window.M10_QUIZ_DATA = [
       "高専時代に「天文同好会」の立ち上げに関わり、近年はオーディオ趣味を再開して音楽鑑賞を満喫中です。"
     ],
     "hintImages": {
-      "h2": "img/q01_h2.webp?v=3",
-      "h3": "img/q01_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q01_h2_easy.webp?v=5",
+        "h3": "img/q01_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q01_h2_normal.webp?v=5",
+        "h3": "img/q01_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q01_h2.webp?v=5",
+        "h3": "img/q01_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q01_ans.webp?v=3",
     "revealNote": "ヒント1の「自分で削り出した」は旋盤・フライス加工による望遠鏡の自作、ヒント2の「昔の音盤を鳴らす装置を蘇らせる」は25年ぶりに再開したオーディオ機材の修復趣味のことでした！",
@@ -63,8 +73,18 @@ window.M10_QUIZ_DATA = [
       "高専時代にラグビー部からワンダーフォーゲル部へ転身。九州各地の山でのテント泊が大切な思い出です。"
     ],
     "hintImages": {
-      "h2": "img/q02_h2.webp?v=3",
-      "h3": "img/q02_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q02_h2_easy.webp?v=5",
+        "h3": "img/q02_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q02_h2_normal.webp?v=5",
+        "h3": "img/q02_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q02_h2.webp?v=5",
+        "h3": "img/q02_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q02_ans.webp?v=3",
     "revealNote": "ヒント1の「梅林の下で張った幕と空を滑る影」は三池山の臥龍梅の下でのテント泊と野生のムササビ、ヒント2の「遊園地のまわりを走る」はラグビー部時代のグリーンランド一周走のことでした！",
@@ -97,8 +117,18 @@ window.M10_QUIZ_DATA = [
       "福岡県ゆかりで、高専時代は写真部に所属。現在も週5日のジム通いで体を鍛えるアクティブ派です。"
     ],
     "hintImages": {
-      "h2": "img/q03_h2.webp?v=3",
-      "h3": "img/q03_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q03_h2_easy.webp?v=5",
+        "h3": "img/q03_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q03_h2_normal.webp?v=5",
+        "h3": "img/q03_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q03_h2.webp?v=5",
+        "h3": "img/q03_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q03_ans.webp?v=3",
     "revealNote": "ヒント1の「入念に練り上げて海や鉄路を越え暖簾をくぐる」は鉄道・フェリーの独り呑み旅、ヒント2の「レンズ越し」「週の大半をトレーニング室」は写真部と週5日のジム通いのことでした！",
@@ -133,8 +163,18 @@ window.M10_QUIZ_DATA = [
       "高専時代は卓球部に所属し、のちにテニスへ転向して10数年。休日には美術館巡りなども楽しむ多趣味な方です。"
     ],
     "hintImages": {
-      "h2": "img/q04_h2.webp?v=3",
-      "h3": "img/q04_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q04_h2_easy.webp?v=5",
+        "h3": "img/q04_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q04_h2_normal.webp?v=5",
+        "h3": "img/q04_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q04_h2.webp?v=5",
+        "h3": "img/q04_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q04_ans.webp?v=3",
     "revealNote": "ヒント1の「当日も3時間」は同窓会当日のテニスと中学の大牟田市大会3位決定戦、ヒント2の「型を設計」「海辺や展示室」は45年間の金型設計と海釣り・美術館・クラシック鑑賞のことでした！",
@@ -169,8 +209,18 @@ window.M10_QUIZ_DATA = [
       "高専のバレーボール部OB（クラス5名の1人）。第2回同窓会では高いネットの苦労話で会場を沸かせたバイク好きです。"
     ],
     "hintImages": {
-      "h2": "img/q05_h2.webp?v=3",
-      "h3": "img/q05_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q05_h2_easy.webp?v=5",
+        "h3": "img/q05_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q05_h2_normal.webp?v=5",
+        "h3": "img/q05_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q05_h2.webp?v=5",
+        "h3": "img/q05_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q05_ans.webp?v=3",
     "revealNote": "ヒント1の「あと5センチの壁」は高校(2m38cm)より5cm高い高専バレーのネット(2m43cm)、ヒント2の「会場選びの助言と風を切る愛車」はヴェルディ変更の助言と5年間続くバイク愛のことでした！",
@@ -203,8 +253,18 @@ window.M10_QUIZ_DATA = [
       "退職後に香川県へ移住し、現在は陶芸やクラシック音楽を楽しんでいます。かつては工作機械の仕事で海外を飛び回っていました。"
     ],
     "hintImages": {
-      "h2": "img/q06_h2.webp?v=3",
-      "h3": "img/q06_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q06_h2_easy.webp?v=5",
+        "h3": "img/q06_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q06_h2_normal.webp?v=5",
+        "h3": "img/q06_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q06_h2.webp?v=5",
+        "h3": "img/q06_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q06_ans.webp?v=3",
     "revealNote": "ヒント1の「土をこね、美しい響き」は陶芸とクラシック鑑賞、ヒント2の「少し人数の多いコート競技」「瀬戸内の風」は9人制実業団バレー近畿大会と香川県への移住のことでした！",
@@ -237,8 +297,18 @@ window.M10_QUIZ_DATA = [
       "九州の国立大学で技術職員や情報管理部門を歴任。最近は近場の山登りを楽しみ、第2回同窓会では「乗馬体験」の思い出で驚かせました。"
     ],
     "hintImages": {
-      "h2": "img/q07_h2.webp?v=3",
-      "h3": "img/q07_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q07_h2_easy.webp?v=5",
+        "h3": "img/q07_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q07_h2_normal.webp?v=5",
+        "h3": "img/q07_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q07_h2.webp?v=5",
+        "h3": "img/q07_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q07_ans.webp?v=3",
     "revealNote": "ヒント1の「特別な敷地で大きな生き物の背に揺られた」は荒尾・佐賀競馬の厩舎での乗馬体験、ヒント2の「学び舎で技術と情報」「身近な尾根道」は国立大学勤務と近場の山登りのことでした！",
@@ -272,8 +342,18 @@ window.M10_QUIZ_DATA = [
       "愛知県在住で、42年間クルマの駆動系開発に携わりました。高専時代はESS（英語研究会）に5年間所属していた同期です。"
     ],
     "hintImages": {
-      "h2": "img/q08_h2.webp?v=3",
-      "h3": "img/q08_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q08_h2_easy.webp?v=5",
+        "h3": "img/q08_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q08_h2_normal.webp?v=5",
+        "h3": "img/q08_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q08_h2.webp?v=5",
+        "h3": "img/q08_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q08_ans.webp?v=3",
     "revealNote": "ヒント1の「賑やかな合奏の隣で回る大きな円盤」は吹奏楽部の隣で聴いたオープンリールとリンガホン、ヒント2の「走りの心臓部とまとめ役」は自動車の駆動系開発42年と幹事挨拶のことでした！",
@@ -308,8 +388,18 @@ window.M10_QUIZ_DATA = [
       "兵庫県在住で、高専の剣道部OB。現在も日々の鍛錬を欠かさない「生涯剣道」の実践者です。"
     ],
     "hintImages": {
-      "h2": "img/q09_h2.webp?v=3",
-      "h3": "img/q09_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q09_h2_easy.webp?v=5",
+        "h3": "img/q09_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q09_h2_normal.webp?v=5",
+        "h3": "img/q09_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q09_h2.webp?v=5",
+        "h3": "img/q09_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q09_ans.webp?v=3",
     "revealNote": "ヒント1の「町が眠る時刻の修行と陽の高いうちの杯」は毎朝5時起きの千日稽古と昼呑み、ヒント2の「極小部品を並べる機械」はチップマウンター等の精密機器設計のことでした！",
@@ -343,8 +433,18 @@ window.M10_QUIZ_DATA = [
       "山梨県在住で、週に数回のテニスを楽しんでいます。スーパーコンピュータなどの生産技術を長年支えた同期です。"
     ],
     "hintImages": {
-      "h2": "img/q10_h2.webp?v=3",
-      "h3": "img/q10_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q10_h2_easy.webp?v=5",
+        "h3": "img/q10_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q10_h2_normal.webp?v=5",
+        "h3": "img/q10_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q10_h2.webp?v=5",
+        "h3": "img/q10_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q10_ans.webp?v=3",
     "revealNote": "ヒント1の「巨大な計算機」「多彩な表情」はスーパーコンピュータ等の生産技術とクラス最多4セットのスタンプ、ヒント2の「名峰を仰ぐ内陸のまち」は山梨県暮らしと富士山モチーフのことでした！",
@@ -377,8 +477,18 @@ window.M10_QUIZ_DATA = [
       "熊本県在住で、野菜作りや読書を楽しむ毎日。高専時代は軟式テニス部に所属していました。"
     ],
     "hintImages": {
-      "h2": "img/q11_h2.webp?v=3",
-      "h3": "img/q11_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q11_h2_easy.webp?v=5",
+        "h3": "img/q11_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q11_h2_normal.webp?v=5",
+        "h3": "img/q11_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q11_h2.webp?v=5",
+        "h3": "img/q11_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q11_ans.webp?v=3",
     "revealNote": "ヒント1の「ブラウン管〜二刀流で企業の節目」はテレビ設計とプラスチック成形メーカーの上場貢献、ヒント2の「ボールの質が違う競技と四つ足の相棒」は軟式→硬式テニス挑戦と愛犬との散歩のことでした！",
@@ -411,8 +521,18 @@ window.M10_QUIZ_DATA = [
       "熊本県の海沿いエリア在住。高専のバレーボール部OBで、就職先でも実業団チームに所属していました。"
     ],
     "hintImages": {
-      "h2": "img/q12_h2.webp?v=3",
-      "h3": "img/q12_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q12_h2_easy.webp?v=5",
+        "h3": "img/q12_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q12_h2_normal.webp?v=5",
+        "h3": "img/q12_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q12_h2.webp?v=5",
+        "h3": "img/q12_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q12_ans.webp?v=3",
     "revealNote": "ヒント1の「別チームからの声援」は就職先の実業団バレーで強豪の女子部から応援された思い出、ヒント2の「海と島々・土を耕す」は天草方面での暮らしと家庭菜園のことでした！",
@@ -445,8 +565,18 @@ window.M10_QUIZ_DATA = [
       "福岡県ゆかりで、暮らしに欠かせない水道・下水道施設の設計や維持管理に長年尽力した同期です。"
     ],
     "hintImages": {
-      "h2": "img/q13_h2.webp?v=3",
-      "h3": "img/q13_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q13_h2_easy.webp?v=5",
+        "h3": "img/q13_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q13_h2_normal.webp?v=5",
+        "h3": "img/q13_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q13_h2.webp?v=5",
+        "h3": "img/q13_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q13_ans.webp?v=3",
     "revealNote": "ヒント1の「手短にいきましょうと宴の幕を開けた」は第2回同窓会での乾杯の音頭、ヒント2の「雨が降らない夏も降りすぎる日も足元を守る」は水道・下水道の渇水対策と浸水対策のことでした！",
@@ -478,8 +608,18 @@ window.M10_QUIZ_DATA = [
       "長年にわたり医療法人の病院運営や経営再建に尽力。高専の剣道部OBで、現在も竹刀を握り続けています。"
     ],
     "hintImages": {
-      "h2": "img/q14_h2.webp?v=3",
-      "h3": "img/q14_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q14_h2_easy.webp?v=5",
+        "h3": "img/q14_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q14_h2_normal.webp?v=5",
+        "h3": "img/q14_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q14_h2.webp?v=5",
+        "h3": "img/q14_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q14_ans.webp?v=3",
     "revealNote": "ヒント1の「相談の場を明るくまとめる・次世代へ礼儀と技」は同窓会幹事陣としての活躍と少年剣道のお手伝い、ヒント2の「命を支える現場の運営」は医療法人での病院経営・評価業務のことでした！",
@@ -513,8 +653,18 @@ window.M10_QUIZ_DATA = [
       "静岡県在住で、長年にわたり「船外機」の開発や商品企画に携わってきたエンジニアです。"
     ],
     "hintImages": {
-      "h2": "img/q15_h2.webp?v=3",
-      "h3": "img/q15_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q15_h2_easy.webp?v=5",
+        "h3": "img/q15_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q15_h2_normal.webp?v=5",
+        "h3": "img/q15_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q15_h2.webp?v=5",
+        "h3": "img/q15_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q15_ans.webp?v=3",
     "revealNote": "ヒント1の「煙を吐いて走る機械」は実習工場で作っていた蒸気機関車、ヒント2の「海の上を駆ける動力装置・前向きな相づち」は船外機開発と「いいアイデアですね！」のスタンプ名場面のことでした！",
@@ -547,8 +697,18 @@ window.M10_QUIZ_DATA = [
       "海外のLNGプラント建設に長年携わった国際派エンジニア。帰国後は神奈川県方面での暮らしを見据えています。"
     ],
     "hintImages": {
-      "h2": "img/q16_h2.webp?v=3",
-      "h3": "img/q16_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q16_h2_easy.webp?v=5",
+        "h3": "img/q16_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q16_h2_normal.webp?v=5",
+        "h3": "img/q16_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q16_h2.webp?v=5",
+        "h3": "img/q16_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q16_ans.webp?v=3",
     "revealNote": "ヒント1の「どの扉を叩こうか同期と談義」は竹下さんとの部活相談、ヒント2の「遠い大陸の超大型プラント・東の海辺」は米国テキサス州のLNGプラント建設と神奈川県方面での生活準備のことでした！",
@@ -580,8 +740,18 @@ window.M10_QUIZ_DATA = [
       "ATMなどの金融機器開発に長年携わり、退職後も技術顧問として活躍中。LINEスタンプ図鑑ではハイフン入りのアルファベット表記の愛称が目印です。"
     ],
     "hintImages": {
-      "h2": "img/q17_h2.webp?v=3",
-      "h3": "img/q17_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q17_h2_easy.webp?v=5",
+        "h3": "img/q17_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q17_h2_normal.webp?v=5",
+        "h3": "img/q17_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q17_h2.webp?v=5",
+        "h3": "img/q17_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q17_ans.webp?v=3",
     "revealNote": "ヒント1の「研究仲間に驚かれた」は卒研仲間（竹下さん）との再会エピソード、ヒント2の「身近な窓口マシン」はATMなどの金融機器開発と技術顧問としての活躍のことでした！",
@@ -613,8 +783,18 @@ window.M10_QUIZ_DATA = [
       "岡山県方面を拠点に、定年まで製鉄所の「築炉工事」の現場管理を支え抜いた頼れるリーダーです。"
     ],
     "hintImages": {
-      "h2": "img/q18_h2.webp?v=3",
-      "h3": "img/q18_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q18_h2_easy.webp?v=5",
+        "h3": "img/q18_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q18_h2_normal.webp?v=5",
+        "h3": "img/q18_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q18_h2.webp?v=5",
+        "h3": "img/q18_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q18_ans.webp?v=3",
     "revealNote": "ヒント1の「高熱の現場・白と黒の盤面・緑の芝」は製鉄所の築炉工事と囲碁・ゴルフ、ヒント2の「瀬戸内側の工業地帯」は岡山県方面での長年のお仕事のことでした！",
@@ -647,8 +827,18 @@ window.M10_QUIZ_DATA = [
       "26歳で自動車整備の事業を開業し、店舗拡張や全国的な表彰受賞まで拡大。今も地元で元気に事業を続けています。"
     ],
     "hintImages": {
-      "h2": "img/q19_h2.webp?v=3",
-      "h3": "img/q19_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q19_h2_easy.webp?v=5",
+        "h3": "img/q19_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q19_h2_normal.webp?v=5",
+        "h3": "img/q19_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q19_h2.webp?v=5",
+        "h3": "img/q19_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q19_ans.webp?v=3",
     "revealNote": "ヒント1の「20代半ばで自分の城・地元の世話役」は26歳での開業と地域の経済・学校関連の役員活動、ヒント2の「暮らしの足を守る点検・修理」は自動車整備事業のことでした！",
@@ -680,8 +870,18 @@ window.M10_QUIZ_DATA = [
       "ディーゼルエンジン開発や防災用発電装置の品質管理に携わり、自己啓発として「ファイナンシャルプランナー」の知識向上に長年取り組んでいます。"
     ],
     "hintImages": {
-      "h2": "img/q20_h2.webp?v=3",
-      "h3": "img/q20_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q20_h2_easy.webp?v=5",
+        "h3": "img/q20_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q20_h2_normal.webp?v=5",
+        "h3": "img/q20_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q20_h2.webp?v=5",
+        "h3": "img/q20_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q20_ans.webp?v=3",
     "revealNote": "ヒント1の「力強い原動力やもしもの備え・暮らしとお金の専門知識」はディーゼルエンジン開発・防災用発電装置の品質管理とファイナンシャルプランナーの学びのことでした！",
@@ -714,8 +914,18 @@ window.M10_QUIZ_DATA = [
       "長年にわたり「店舗設計」や「板金設計」に尽力。LINEスタンプ図鑑では太陽みたいな笑顔の「おはよう！」が朝の定番として紹介されています。"
     ],
     "hintImages": {
-      "h2": "img/q21_h2.webp?v=3",
-      "h3": "img/q21_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q21_h2_easy.webp?v=5",
+        "h3": "img/q21_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q21_h2_normal.webp?v=5",
+        "h3": "img/q21_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q21_h2.webp?v=5",
+        "h3": "img/q21_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q21_ans.webp?v=3",
     "revealNote": "ヒント1の「お店のにぎわい・一日の始まりに光が差す笑顔」は店舗・板金設計のキャリアと朝の「おはよう！」スタンプ、ヒント2の「薄い金属を加工する図面」は板金設計のことでした！",
@@ -747,8 +957,18 @@ window.M10_QUIZ_DATA = [
       "千葉県方面から東京都心へ通勤し現役で活躍中。60代になってから国家資格「宅建（宅地建物取引士）」を取得したチャレンジ派です。"
     ],
     "hintImages": {
-      "h2": "img/q22_h2.webp?v=3",
-      "h3": "img/q22_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q22_h2_easy.webp?v=5",
+        "h3": "img/q22_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q22_h2_normal.webp?v=5",
+        "h3": "img/q22_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q22_h2.webp?v=5",
+        "h3": "img/q22_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q22_ans.webp?v=3",
     "revealNote": "ヒント1の「還暦を過ぎて国家資格・電車で大都会へ」は60代での宅建取得と都心通勤、ヒント2の「東の湾岸エリア方面」は千葉県方面からの通勤のことでした！",
@@ -780,8 +1000,18 @@ window.M10_QUIZ_DATA = [
       "福岡県在住で、筋トレや旅行を楽しむ活動派。かつては沖縄のトンネル建設に関わる営業職でも活躍しました。"
     ],
     "hintImages": {
-      "h2": "img/q23_h2.webp?v=3",
-      "h3": "img/q23_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q23_h2_easy.webp?v=5",
+        "h3": "img/q23_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q23_h2_normal.webp?v=5",
+        "h3": "img/q23_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q23_h2.webp?v=5",
+        "h3": "img/q23_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q23_ans.webp?v=3",
     "revealNote": "ヒント1の「映像機器の量産・南の島の大きな通り道」はVTR量産体制構築と沖縄のトンネル建設プロジェクト、ヒント2の「電気の安全を見守る仕事」は電気管理分野での現役勤務のことでした！",
@@ -814,8 +1044,18 @@ window.M10_QUIZ_DATA = [
       "熊本県在住で、各地での修行を経て家業を継ぎ活躍。現在はゴルフで「100切り」を目指しています。"
     ],
     "hintImages": {
-      "h2": "img/q24_h2.webp?v=3",
-      "h3": "img/q24_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q24_h2_easy.webp?v=5",
+        "h3": "img/q24_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q24_h2_normal.webp?v=5",
+        "h3": "img/q24_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q24_h2.webp?v=5",
+        "h3": "img/q24_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q24_ans.webp?v=3",
     "revealNote": "ヒント1の「東の大都会・西の商都での武者修行」は東京での自動車営業と大阪での整備修行、「3桁の壁を切る」はゴルフのスコア100切り目標のことでした！",
@@ -848,8 +1088,18 @@ window.M10_QUIZ_DATA = [
       "福岡県ゆかりで現在も非常勤として活躍中。地域活動のかたわら、年に数回の「ライブ活動」で音楽を楽しんでいます。"
     ],
     "hintImages": {
-      "h2": "img/q25_h2.webp?v=3",
-      "h3": "img/q25_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q25_h2_easy.webp?v=5",
+        "h3": "img/q25_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q25_h2_normal.webp?v=5",
+        "h3": "img/q25_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q25_h2.webp?v=5",
+        "h3": "img/q25_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q25_ans.webp?v=3",
     "revealNote": "ヒント1の「スポットライトのもとで音を鳴らす」は年数回のライブ活動、ヒント2の「弦をかき鳴らす一面」はエレキギターを手にしたかっこいいスタンプの姿のことでした！",
@@ -882,8 +1132,18 @@ window.M10_QUIZ_DATA = [
       "滋賀県在住で、物流ラインの据え付け担当として国内外で活躍。居間でのゆったりした晩酌が日々の楽しみです。"
     ],
     "hintImages": {
-      "h2": "img/q26_h2.webp?v=3",
-      "h3": "img/q26_h3.webp?v=3"
+      "easy": {
+        "h2": "img/q26_h2_easy.webp?v=5",
+        "h3": "img/q26_h3_easy.webp?v=5"
+      },
+      "normal": {
+        "h2": "img/q26_h2_normal.webp?v=5",
+        "h3": "img/q26_h3_normal.webp?v=5"
+      },
+      "hard": {
+        "h2": "img/q26_h2.webp?v=5",
+        "h3": "img/q26_h3.webp?v=5"
+      }
     },
     "answerImage": "img/q26_ans.webp?v=3",
     "revealNote": "ヒント1の「故郷ゆかりの透き通る米の雫」は熊本の米焼酎「白岳しろ」の晩酌、ヒント2の「大きな湖のある西のエリア」は滋賀県での暮らしのことでした！",

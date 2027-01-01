@@ -50,7 +50,7 @@
         </h1>
         <p class="hero-lead">
           懐かしい高専時代の思い出や最新の近況、LINEスタンプのヒントから、<br class="br-pc">
-          あの同窓生を当てる 5択クイズです！
+          あの同窓生を当てる選択クイズです！
         </p>
 
         <div class="rule-strip" aria-label="得点ルール">
@@ -71,6 +71,23 @@
       </div>
 
       <div class="panel-card">
+        <h2 class="panel-heading">難易度をえらぶ</h2>
+        <div class="diff-grid" role="radiogroup" aria-label="難易度の選択">
+          <button type="button" class="diff-btn diff-btn--easy" data-difficulty="easy" aria-pressed="false">
+            <span class="diff-name">やさしめ</span>
+            <span class="diff-sub">4択・見やすい</span>
+          </button>
+          <button type="button" class="diff-btn diff-btn--normal is-selected" data-difficulty="normal" aria-pressed="true">
+            <span class="count-badge">おすすめ</span>
+            <span class="diff-name">ふつう</span>
+            <span class="diff-sub">5択・バランス</span>
+          </button>
+          <button type="button" class="diff-btn diff-btn--hard" data-difficulty="hard" aria-pressed="false">
+            <span class="diff-name">激ムズ</span>
+            <span class="diff-sub">5択・超強ぼかし</span>
+          </button>
+        </div>
+
         <h2 class="panel-heading">出題数をえらぶ</h2>
         <div class="count-grid" role="radiogroup" aria-label="出題数の選択">
           <button type="button" class="count-btn" data-count="5" aria-pressed="false">
@@ -116,7 +133,10 @@
     <section id="viewQuiz" class="view" hidden aria-labelledby="quizProgressHeading">
       <div class="quiz-status-bar">
         <div class="quiz-progress-top">
-          <h2 id="quizProgressHeading" class="quiz-counter">第 <span id="qCurrentNum">1</span> / <span id="qTotalNum">10</span> 問</h2>
+          <div class="quiz-title-group">
+            <h2 id="quizProgressHeading" class="quiz-counter">第 <span id="qCurrentNum">1</span> / <span id="qTotalNum">10</span> 問</h2>
+            <span id="quizDifficultyBadge" class="diff-pill diff-pill--normal">ふつう（5択）</span>
+          </div>
           <div class="quiz-live-metrics">
             <span class="metric-chip">正解率 <strong id="liveAccuracy">--%</strong></span>
             <span class="metric-chip">平均 <strong id="liveAvgScore">--点</strong></span>
@@ -147,12 +167,12 @@
             ヒント2を見る（80点・白黒ぼかし画像あり）
           </button>
           <p id="hintAllShownNote" class="hint-all-note" hidden>
-            すべてのヒントを表示しました。5択から選んでみましょう！
+            すべてのヒントを表示しました。選択肢から選んでみましょう！
           </p>
         </div>
       </article>
 
-      <!-- 5択回答エリア -->
+      <!-- 選択肢回答エリア（難易度により4択または5択） -->
       <section id="choicesSection" class="panel-card choices-card" aria-labelledby="choicesHeading">
         <h3 id="choicesHeading" class="choices-heading">この同窓生はだ〜れだ？</h3>
         <div id="choicesGrid" class="choices-grid"></div>
@@ -200,6 +220,7 @@
     <section id="viewResult" class="view" hidden aria-labelledby="resultTitle">
       <div id="rankCard" class="result-hero-card">
         <div class="result-eyebrow">クイズ結果発表</div>
+        <div id="resultDifficultyBadge" class="result-diff-badge result-diff-badge--normal">難易度：ふつう（5択）</div>
         <div id="rankBadge" class="rank-badge">S</div>
         <h2 id="resultTitle" class="rank-title">伝説の10期生マスター</h2>
         <p id="rankMessage" class="rank-message"></p>
