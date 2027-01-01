@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#c84b20">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="10期生クイズ">
+  <title>この人だ〜れだ？ 10期生クイズ｜有明高専 機械工学科10期生</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" id="btnHomeLogo" class="brand-btn" aria-label="スタート画面にもどる">
+        <span class="brand-mark" aria-hidden="true">？</span>
+        <span class="brand-text">10期生クイズ</span>
+      </button>
+
+      <button type="button" id="btnSoundToggle" class="sound-btn" aria-pressed="false" aria-label="効果音のオン・オフを切り替え">
+        <span id="soundIcon" class="sound-icon" aria-hidden="true">🔇</span>
+        <span id="soundLabel">効果音 OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- ==================== 1. スタート画面 ==================== -->
+    <section id="viewStart" class="view view--active" aria-labelledby="startTitle">
+      <div class="hero-card">
+        <div class="hero-badge">有明高専 機械工学科 10期生 同窓会</div>
+        <h1 id="startTitle" class="hero-title">
+          <span class="hero-title-sub">この人だ〜れだ？</span>
+          <span class="hero-title-main">10期生クイズ</span>
+        </h1>
+        <p class="hero-lead">
+          懐かしい高専時代の思い出や最新の近況、LINEスタンプのヒントから、<br class="br-pc">
+          あの同窓生を当てる 4択クイズです！
+        </p>
+
+        <div class="rule-strip" aria-label="得点ルール">
+          <div class="rule-pill rule-pill--h1">
+            <span class="rule-pill-stage">ヒント1</span>
+            <span class="rule-pill-pts">100点</span>
+          </div>
+          <div class="rule-pill rule-pill--h2">
+            <span class="rule-pill-stage">ヒント2</span>
+            <span class="rule-pill-pts">80点</span>
+          </div>
+          <div class="rule-pill rule-pill--h3">
+            <span class="rule-pill-stage">ヒント3</span>
+            <span class="rule-pill-pts">60点</span>
+          </div>
+        </div>
+        <p class="rule-note">少ないヒントで当てるほど高得点！まずは激ムズのヒント1から挑戦しよう。</p>
+      </div>
+
+      <div class="panel-card">
+        <h2 class="panel-heading">出題数をえらぶ</h2>
+        <div class="count-grid" role="radiogroup" aria-label="出題数の選択">
+          <button type="button" class="count-btn" data-count="5" aria-pressed="false">
+            <span class="count-num">5問</span>
+            <span class="count-sub">サクッと2分</span>
+          </button>
+          <button type="button" class="count-btn is-selected" data-count="10" aria-pressed="true">
+            <span class="count-badge">おすすめ</span>
+            <span class="count-num">10問</span>
+            <span class="count-sub">ちょうどいい</span>
+          </button>
+          <button type="button" class="count-btn" data-count="all" aria-pressed="false">
+            <span class="count-num" id="countAllLabel">全26問</span>
+            <span class="count-sub">じっくり挑戦</span>
+          </button>
+        </div>
+
+        <!-- isMemorial: true の問題が投入された場合のみ自動で表示 -->
+        <div id="memorialToggleWrap" class="memorial-box" hidden>
+          <label class="memorial-toggle" for="chkIncludeMemorial">
+            <input type="checkbox" id="chkIncludeMemorial" checked>
+            <span class="memorial-switch" aria-hidden="true"></span>
+            <span class="memorial-copy">
+              <strong id="memorialToggleTitle">思い出の4名も含めて出題する</strong>
+              <span class="memorial-desc">オフにすると通常メンバーのみ出題します（誤答候補への自動混入はありません）</span>
+            </span>
+          </label>
+        </div>
+
+        <button type="button" id="btnStartQuiz" class="btn-primary btn-start">
+          クイズをはじめる！
+        </button>
+
+        <div id="bestRecordBox" class="best-record" hidden></div>
+      </div>
+
+      <footer class="start-footer">
+        <p>※ 問題は毎回シャッフルされます。広告なし・ログイン不要で何度でも遊べます。</p>
+      </footer>
+    </section>
+
+    <!-- ==================== 2. クイズ出題画面 ==================== -->
+    <section id="viewQuiz" class="view" hidden aria-labelledby="quizProgressHeading">
+      <div class="quiz-status-bar">
+        <div class="quiz-progress-top">
+          <h2 id="quizProgressHeading" class="quiz-counter">第 <span id="qCurrentNum">1</span> / <span id="qTotalNum">10</span> 問</h2>
+          <div class="quiz-live-metrics">
+            <span class="metric-chip">正解率 <strong id="liveAccuracy">--%</strong></span>
+            <span class="metric-chip">平均 <strong id="liveAvgScore">--点</strong></span>
+          </div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <!-- ヒントカード -->
+      <article id="hintCard" class="panel-card hint-card">
+        <div class="hint-header">
+          <span id="hintStageBadge" class="stage-badge stage-badge--1">ヒント1（激ムズ・100点）</span>
+          <span id="hintPotentialPts" class="pts-tag">いま正解で 100点！</span>
+        </div>
+
+        <div id="hintsList" class="hints-list" aria-live="polite"></div>
+
+        <!-- 加工済みヒント画像エリア（ヒント1では完全に空・非表示） -->
+        <div id="hintImageWrap" class="hint-image-wrap" hidden></div>
+
+        <div class="hint-actions">
+          <button type="button" id="btnNextHint" class="btn-secondary btn-hint-unlock">
+            ヒント2を見る（80点・ぼかし画像あり）
+          </button>
+          <p id="hintAllShownNote" class="hint-all-note" hidden>
+            すべてのヒントを表示しました。4択から選んでみましょう！
+          </p>
+        </div>
+      </article>
+
+      <!-- 4択回答エリア -->
+      <section id="choicesSection" class="panel-card choices-card" aria-labelledby="choicesHeading">
+        <h3 id="choicesHeading" class="choices-heading">この同窓生はだ〜れだ？</h3>
+        <div id="choicesGrid" class="choices-grid"></div>
+      </section>
+
+      <!-- 回答後の答え合わせ・ミニ紹介カード（回答するまで非表示・無加工画像も回答後にのみ生成） -->
+      <section id="answerCard" class="panel-card answer-card" hidden aria-live="polite">
+        <div id="reactionBanner" class="reaction-banner">
+          <div id="reactionTitle" class="reaction-title"></div>
+          <div id="reactionSub" class="reaction-sub"></div>
+        </div>
+
+        <div class="answer-profile">
+          <div id="answerImgWrap" class="answer-img-wrap"></div>
+          <div class="answer-identity">
+            <div class="answer-label">正解の同窓生</div>
+            <div id="answerKana" class="answer-kana"></div>
+            <div id="answerName" class="answer-name"></div>
+            <div id="answerScoreRow" class="answer-score-row"></div>
+          </div>
+        </div>
+
+        <div class="answer-bio-box">
+          <h4 id="answerBioHeading" class="answer-bio-heading">温かいミニ紹介</h4>
+          <p id="answerBio" class="answer-bio"></p>
+        </div>
+
+        <button type="button" id="btnNextQuestion" class="btn-primary btn-next">
+          次の問題へ →
+        </button>
+      </section>
+    </section>
+
+    <!-- ==================== 3. 最終結果画面 ==================== -->
+    <section id="viewResult" class="view" hidden aria-labelledby="resultTitle">
+      <div id="rankCard" class="result-hero-card">
+        <div class="result-eyebrow">クイズ結果発表</div>
+        <div id="rankBadge" class="rank-badge">S</div>
+        <h2 id="resultTitle" class="rank-title">伝説の10期生マスター</h2>
+        <p id="rankMessage" class="rank-message"></p>
+      </div>
+
+      <div class="panel-card result-stats-card">
+        <div class="result-kpi-grid">
+          <div class="kpi-box kpi-box--accuracy">
+            <div class="kpi-label">正解率</div>
+            <div class="kpi-value"><span id="resAccuracy">0</span><span class="kpi-unit">%</span></div>
+            <div id="resCorrectFraction" class="kpi-sub">0 / 10 問正解</div>
+          </div>
+          <div class="kpi-box kpi-box--score">
+            <div class="kpi-label">総合得点（100点満点換算）</div>
+            <div class="kpi-value"><span id="resScore">0</span><span class="kpi-unit">点</span></div>
+            <div class="kpi-sub">ヒント1=100 / 2=80 / 3=60</div>
+          </div>
+        </div>
+
+        <div id="resBreakdown" class="res-breakdown"></div>
+
+        <div class="result-actions">
+          <button type="button" id="btnCopyResult" class="btn-line">
+            📋 結果をコピー（LINE貼付用）
+          </button>
+          <div id="copyFeedback" class="copy-feedback" role="status" aria-live="polite" hidden></div>
+
+          <details class="copy-preview-details">
+            <summary>コピーされる文章を確認する</summary>
+            <pre id="copyPreviewText" class="copy-preview-pre"></pre>
+          </details>
+
+          <div class="result-secondary-actions">
+            <button type="button" id="btnPlayAgain" class="btn-primary">
+              🔄 もう一回遊ぶ
+            </button>
+            <button type="button" id="btnBackToStart" class="btn-outline">
+              🏠 スタート画面にもどる
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <section class="panel-card review-card" aria-labelledby="reviewHeading">
+        <h3 id="reviewHeading" class="panel-heading">各問の振り返り一覧</h3>
+        <div id="reviewList" class="review-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="./js/questions.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

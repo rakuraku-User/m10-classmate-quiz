@@ -1,0 +1,1019 @@
+(function () {
+  "use strict";
+
+  const ALL_QUESTIONS = Array.isArray(window.M10_QUIZ_DATA) ? window.M10_QUIZ_DATA : [];
+  const SOUND_KEY = "m10_quiz_sound_v1";
+  const BEST_KEY = "m10_quiz_best_v1";
+  const LETTERS = ["A", "B", "C", "D"];
+
+  // Reaction copy banks (regular questions)
+  const REACTIONS = {
+    h1: [
+      { title: "すごいっ!! ヒント1で一発大正解!! 🎉", sub: "100点満点！驚異の10期生マスターぶりです！" },
+      { title: "鳥肌レベルの大正解!! ✨", sub: "ヒント1だけで見抜くとは…さすがの記憶力（100点）！" },
+      { title: "おおっ!! 電光石火の一発的中!! 🎊", sub: "迷いなしの100点！同期愛がまぶしすぎます！" }
+    ],
+    h2: [
+      { title: "お見事！ヒント2でバッチリ正解！ 👏", sub: "ナイスひらめきで80点獲得！特徴をしっかり覚えていらっしゃいますね！" },
+      { title: "さすがです！見事的中！ 🌟", sub: "ヒント2でピタリと正解（80点）！嬉しい拍手をおくります！" },
+      { title: "ナイス推理！バッチリ大正解！ 👏", sub: "80点ゲット！懐かしい記憶がしっかりつながりましたね！" }
+    ],
+    h3: [
+      { title: "ナイス正解！最後まで粘って見事的中！ 🌸", sub: "60点獲得！笑顔が浮かんでホッとしましたね！" },
+      { title: "大正解！思い出がよみがえりますね！ 😊", sub: "ヒント3で見事ゴール（60点）！温かい拍手です！" },
+      { title: "よかった〜！しっかり正解です！ ✨", sub: "60点ゲット！ミニ紹介もぜひお楽しみください！" }
+    ],
+    ng: [
+      { title: "おしいっ！でも懐かしい発見が1つ増えましたね 💐", sub: "ドンマイ！ミニ紹介を読むと「ああ、そうだった！」と思い出しますよ。" },
+      { title: "なるほど〜、この方でしたか！ ☕", sub: "ドンマイです！次はきっとピンと来ますよ、もう1問楽しんでいきましょう！" },
+      { title: "あと一歩！こういう意外な一面も楽しいですね 🍀", sub: "大丈夫、次でバッチリ取り返しましょう！" }
+    ]
+  };
+
+  // 5-tier emotional & slightly humorous final ranks based on accuracy (%)
+  const RANK_TIERS = [
+    {
+      min: 90,
+      rank: "S",
+      title: "伝説の10期生マスター",
+      confetti: "grand",
+      message: "圧倒的すぎる記憶力と同期愛に大拍手!! もはや10期生の「歩く同窓会名鑑」です！次回の同窓会でも、ぜひみんなの中心で懐かしい話を弾ませてくださいね！"
+    },
+    {
+      min: 70,
+      rank: "A",
+      title: "頼れる同期の名探偵",
+      confetti: "medium",
+      message: "お見事!! わずかなヒントから仲間の笑顔を次々と思い出す洞察力は、まさに10期生の名探偵！一緒に思い出話をしたら、きっと夜が明けるまで盛り上がりそうです！"
+    },
+    {
+      min: 50,
+      rank: "B",
+      title: "なつかし記憶の語り部",
+      confetti: "gentle",
+      message: "なかなかの好成績です！高専時代の記憶と最新の近況がちょうどよく結びついてきましたね。もう一回チャレンジすれば、次はAランク・Sランクも夢じゃないかも!?"
+    },
+    {
+      min: 30,
+      rank: "C",
+      title: "再会がもっと楽しくなる賞",
+      confetti: "none",
+      message: "「へぇ〜、そんな一面があったのか！」という発見がたくさんありましたね！今度みんなに会ったとき、きっと話題が尽きない最高のお土産になりました！"
+    },
+    {
+      min: 0,
+      rank: "D",
+      title: "新鮮な驚きチャンピオン",
+      confetti: "none",
+      message: "伸びしろ無限大!! むしろ誰と会っても新鮮な驚きと笑顔を楽しめる特等席です！下の振り返りをちょっと眺めてから「もう一回遊ぶ」を押すと、びっくりするほど当たりますよ！"
+    }
+  ];
+
+  // State
+  let soundEnabled = false; // Default OFF per spec
+  let audioCtx = null;
+  let selectedCount = "10";
+  let includeMemorial = true;
+  let session = null;
+  let confettiRaf = null;
+
+  // DOM refs
+  const els = {
+    viewStart: document.getElementById("viewStart"),
+    viewQuiz: document.getElementById("viewQuiz"),
+    viewResult: document.getElementById("viewResult"),
+    btnHomeLogo: document.getElementById("btnHomeLogo"),
+    btnSoundToggle: document.getElementById("btnSoundToggle"),
+    soundIcon: document.getElementById("soundIcon"),
+    soundLabel: document.getElementById("soundLabel"),
+
+    countBtns: Array.from(document.querySelectorAll(".count-btn")),
+    countAllLabel: document.getElementById("countAllLabel"),
+    memorialToggleWrap: document.getElementById("memorialToggleWrap"),
+    chkIncludeMemorial: document.getElementById("chkIncludeMemorial"),
+    memorialToggleTitle: document.getElementById("memorialToggleTitle"),
+    btnStartQuiz: document.getElementById("btnStartQuiz"),
+    bestRecordBox: document.getElementById("bestRecordBox"),
+
+    qCurrentNum: document.getElementById("qCurrentNum"),
+    qTotalNum: document.getElementById("qTotalNum"),
+    liveAccuracy: document.getElementById("liveAccuracy"),
+    liveAvgScore: document.getElementById("liveAvgScore"),
+    progressBar: document.getElementById("progressBar"),
+    progressFill: document.getElementById("progressFill"),
+
+    hintCard: document.getElementById("hintCard"),
+    hintStageBadge: document.getElementById("hintStageBadge"),
+    hintPotentialPts: document.getElementById("hintPotentialPts"),
+    hintsList: document.getElementById("hintsList"),
+    hintImageWrap: document.getElementById("hintImageWrap"),
+    btnNextHint: document.getElementById("btnNextHint"),
+    hintAllShownNote: document.getElementById("hintAllShownNote"),
+
+    choicesSection: document.getElementById("choicesSection"),
+    choicesGrid: document.getElementById("choicesGrid"),
+
+    answerCard: document.getElementById("answerCard"),
+    reactionBanner: document.getElementById("reactionBanner"),
+    reactionTitle: document.getElementById("reactionTitle"),
+    reactionSub: document.getElementById("reactionSub"),
+    answerImgWrap: document.getElementById("answerImgWrap"),
+    answerKana: document.getElementById("answerKana"),
+    answerName: document.getElementById("answerName"),
+    answerScoreRow: document.getElementById("answerScoreRow"),
+    answerBioHeading: document.getElementById("answerBioHeading"),
+    answerBio: document.getElementById("answerBio"),
+    btnNextQuestion: document.getElementById("btnNextQuestion"),
+
+    rankBadge: document.getElementById("rankBadge"),
+    resultTitle: document.getElementById("resultTitle"),
+    rankMessage: document.getElementById("rankMessage"),
+    resAccuracy: document.getElementById("resAccuracy"),
+    resCorrectFraction: document.getElementById("resCorrectFraction"),
+    resScore: document.getElementById("resScore"),
+    resBreakdown: document.getElementById("resBreakdown"),
+    btnCopyResult: document.getElementById("btnCopyResult"),
+    copyFeedback: document.getElementById("copyFeedback"),
+    copyPreviewText: document.getElementById("copyPreviewText"),
+    btnPlayAgain: document.getElementById("btnPlayAgain"),
+    btnBackToStart: document.getElementById("btnBackToStart"),
+    reviewList: document.getElementById("reviewList"),
+    confettiCanvas: document.getElementById("confettiCanvas")
+  };
+
+  /* -------------------- Utilities -------------------- */
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function pickOne(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function safeStorageGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function safeStorageSet(key, val) {
+    try {
+      window.localStorage.setItem(key, val);
+    } catch (_e) {
+      // Ignore storage restrictions
+    }
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  /* -------------------- Web Audio Sound (Default OFF) -------------------- */
+  function initAudioContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(function () {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, startOffset, duration, type, gainVal) {
+    const ctx = initAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(gainVal || 0.14, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSound(kind) {
+    if (!soundEnabled) return;
+    try {
+      if (kind === "hint") {
+        playTone(587.33, 0, 0.16, "triangle", 0.11);
+        playTone(783.99, 0.08, 0.2, "triangle", 0.1);
+      } else if (kind === "h1") {
+        playTone(523.25, 0, 0.14, "triangle", 0.15);
+        playTone(659.25, 0.09, 0.14, "triangle", 0.15);
+        playTone(783.99, 0.18, 0.16, "triangle", 0.15);
+        playTone(1046.5, 0.28, 0.38, "sine", 0.17);
+      } else if (kind === "ok") {
+        playTone(523.25, 0, 0.15, "triangle", 0.13);
+        playTone(783.99, 0.11, 0.26, "sine", 0.14);
+      } else if (kind === "ng") {
+        playTone(349.23, 0, 0.18, "sine", 0.1);
+        playTone(293.66, 0.14, 0.24, "sine", 0.1);
+      } else if (kind === "memorial") {
+        playTone(440.0, 0, 0.35, "sine", 0.08);
+        playTone(554.37, 0.18, 0.45, "sine", 0.08);
+      } else if (kind === "fanfare") {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) {
+          playTone(f, i * 0.09, 0.32, "triangle", 0.13);
+        });
+      }
+    } catch (_e) {
+      // Ignore Web Audio errors
+    }
+  }
+
+  function updateSoundUI() {
+    els.btnSoundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    els.soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+    els.soundLabel.textContent = soundEnabled ? "効果音 ON" : "効果音 OFF";
+  }
+
+  /* -------------------- Lightweight Confetti (No External Deps) -------------------- */
+  function stopConfetti() {
+    if (confettiRaf) {
+      cancelAnimationFrame(confettiRaf);
+      confettiRaf = null;
+    }
+    const ctx = els.confettiCanvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, els.confettiCanvas.width, els.confettiCanvas.height);
+    }
+  }
+
+  function launchConfetti(mode) {
+    stopConfetti();
+    if (mode === "none" || prefersReducedMotion()) return;
+
+    const canvas = els.confettiCanvas;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const palette = ["#e05d2d", "#f0b429", "#1d8a8f", "#eb7aa4", "#5ea654", "#6e7bd9"];
+    const count = mode === "grand" ? 95 : mode === "medium" ? 60 : mode === "mini" ? 36 : 30;
+    const particles = [];
+
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * w,
+        y: -20 - Math.random() * (mode === "mini" ? 120 : 280),
+        vx: (Math.random() - 0.5) * 3.2,
+        vy: 2.3 + Math.random() * 3.4,
+        size: 7 + Math.random() * 7,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.16,
+        color: palette[i % palette.length],
+        shape: i % 3 === 0 ? "circle" : "rect"
+      });
+    }
+
+    const startTime = performance.now();
+    const maxMs = mode === "mini" ? 1700 : 3400;
+
+    function tick(now) {
+      const elapsed = now - startTime;
+      const alpha = elapsed > maxMs - 700 ? Math.max(0, (maxMs - elapsed) / 700) : 1;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalAlpha = alpha;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx + Math.sin(elapsed * 0.004 + i) * 0.5;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.shape === "circle") {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
+        }
+        ctx.restore();
+      }
+
+      if (elapsed < maxMs) {
+        confettiRaf = requestAnimationFrame(tick);
+      } else {
+        stopConfetti();
+      }
+    }
+
+    confettiRaf = requestAnimationFrame(tick);
+  }
+
+  /* -------------------- Data & Choice Logic -------------------- */
+  function getQuestionPool(dataset, allowMemorial) {
+    const src = Array.isArray(dataset) ? dataset : ALL_QUESTIONS;
+    return src.filter(function (q) {
+      return allowMemorial ? true : !q.isMemorial;
+    });
+  }
+
+  function syncMemorialToggleVisibility(dataset) {
+    const src = Array.isArray(dataset) ? dataset : ALL_QUESTIONS;
+    const memorialCount = src.filter(function (q) { return Boolean(q.isMemorial); }).length;
+    if (memorialCount > 0) {
+      els.memorialToggleWrap.hidden = false;
+      els.memorialToggleTitle.textContent = "思い出の" + memorialCount + "名も含めて出題する";
+    } else {
+      els.memorialToggleWrap.hidden = true;
+    }
+    updateAllCountLabel(src);
+    return memorialCount > 0;
+  }
+
+  function updateAllCountLabel(dataset) {
+    const pool = getQuestionPool(dataset, els.memorialToggleWrap.hidden ? false : includeMemorial);
+    els.countAllLabel.textContent = "全" + pool.length + "問";
+  }
+
+  function buildChoices(question, dataset) {
+    const src = Array.isArray(dataset) ? dataset : ALL_QUESTIONS;
+    const byName = new Map(src.map(function (q) { return [q.name, q]; }));
+    // Regular questions strictly exclude isMemorial: true members from dummy distractors
+    const allowedDistractorPool = src.filter(function (q) {
+      if (q.name === question.name) return false;
+      if (!question.isMemorial && q.isMemorial) return false;
+      return true;
+    });
+
+    const chosen = [question];
+    const usedNames = new Set([question.name]);
+
+    if (Array.isArray(question.distractors)) {
+      question.distractors.forEach(function (dName) {
+        if (chosen.length >= 4 || usedNames.has(dName)) return;
+        const item = byName.get(dName);
+        if (!item) return;
+        if (!question.isMemorial && item.isMemorial) return;
+        chosen.push(item);
+        usedNames.add(dName);
+      });
+    }
+
+    const fallback = shuffle(allowedDistractorPool);
+    for (let i = 0; i < fallback.length && chosen.length < 4; i++) {
+      if (!usedNames.has(fallback[i].name)) {
+        chosen.push(fallback[i]);
+        usedNames.add(fallback[i].name);
+      }
+    }
+
+    return shuffle(chosen);
+  }
+
+  /* -------------------- View Switching -------------------- */
+  function showView(viewName) {
+    stopConfetti();
+    els.viewStart.hidden = viewName !== "start";
+    els.viewQuiz.hidden = viewName !== "quiz";
+    els.viewResult.hidden = viewName !== "result";
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function renderBestRecord() {
+    const raw = safeStorageGet(BEST_KEY);
+    if (!raw) {
+      els.bestRecordBox.hidden = true;
+      return;
+    }
+    try {
+      const rec = JSON.parse(raw);
+      if (typeof rec.score === "number" && typeof rec.accuracy === "number") {
+        els.bestRecordBox.textContent =
+          "これまでの最高記録：正解率 " + rec.accuracy + "% ／ 総合得点 " + rec.score + "点";
+        els.bestRecordBox.hidden = false;
+      }
+    } catch (_e) {
+      els.bestRecordBox.hidden = true;
+    }
+  }
+
+  function saveBestRecord(accuracy, score) {
+    const raw = safeStorageGet(BEST_KEY);
+    let prev = { accuracy: -1, score: -1 };
+    if (raw) {
+      try {
+        prev = JSON.parse(raw);
+      } catch (_e) {}
+    }
+    if (score > prev.score || (score === prev.score && accuracy > prev.accuracy)) {
+      safeStorageSet(BEST_KEY, JSON.stringify({ accuracy: accuracy, score: score }));
+    }
+  }
+
+  /* -------------------- Quiz Session Flow -------------------- */
+  function startQuiz() {
+    const allowMemorial = !els.memorialToggleWrap.hidden && includeMemorial;
+    const pool = shuffle(getQuestionPool(ALL_QUESTIONS, allowMemorial));
+    const desired = selectedCount === "all" ? pool.length : Math.min(Number(selectedCount) || 10, pool.length);
+
+    session = {
+      questions: pool.slice(0, desired),
+      index: 0,
+      hintLevel: 1,
+      answered: false,
+      currentChoices: [],
+      history: []
+    };
+
+    showView("quiz");
+    renderCurrentQuestion();
+  }
+
+  function updateLiveMetrics() {
+    const total = session.questions.length;
+    const answeredCount = session.history.length;
+    els.qCurrentNum.textContent = String(session.index + 1);
+    els.qTotalNum.textContent = String(total);
+
+    const pctProgress = Math.round((answeredCount / total) * 100);
+    els.progressFill.style.width = pctProgress + "%";
+    els.progressBar.setAttribute("aria-valuenow", String(pctProgress));
+
+    if (answeredCount === 0) {
+      els.liveAccuracy.textContent = "--%";
+      els.liveAvgScore.textContent = "--点";
+      return;
+    }
+
+    const correctCount = session.history.filter(function (h) { return h.isCorrect; }).length;
+    const sumPts = session.history.reduce(function (acc, h) { return acc + h.points; }, 0);
+    els.liveAccuracy.textContent = Math.round((correctCount / answeredCount) * 100) + "%";
+    els.liveAvgScore.textContent = Math.round(sumPts / answeredCount) + "点";
+  }
+
+  function renderHints(question) {
+    const lvl = session.hintLevel;
+    const isMem = Boolean(question.isMemorial);
+
+    els.hintCard.classList.toggle("is-memorial", isMem);
+
+    // Stage badge & potential score
+    els.hintStageBadge.className = "stage-badge " + (isMem ? "stage-badge--memorial" : "stage-badge--" + lvl);
+    if (isMem) {
+      els.hintStageBadge.textContent = "思い出のヒント " + lvl + " / 3";
+      els.hintPotentialPts.textContent = lvl === 1 ? "100点" : lvl === 2 ? "80点" : "60点";
+    } else if (lvl === 1) {
+      els.hintStageBadge.textContent = "ヒント1（激ムズ・100点）";
+      els.hintPotentialPts.textContent = "いま正解で 100点！";
+    } else if (lvl === 2) {
+      els.hintStageBadge.textContent = "ヒント2（ややムズ・80点）";
+      els.hintPotentialPts.textContent = "いま正解で 80点！";
+    } else {
+      els.hintStageBadge.textContent = "ヒント3（やさしい・60点）";
+      els.hintPotentialPts.textContent = "いま正解で 60点！";
+    }
+
+    // Render all unlocked hints sequentially (1..lvl)
+    els.hintsList.innerHTML = "";
+    const labels = isMem
+      ? ["思い出ヒント 1", "思い出ヒント 2", "思い出ヒント 3"]
+      : ["ヒント1（激ムズ）", "ヒント2（ややムズ）", "ヒント3（やさしい）"];
+
+    for (let i = 0; i < lvl; i++) {
+      const box = document.createElement("div");
+      box.className = "hint-item " + (isMem ? "hint-item--memorial" : "hint-item--" + (i + 1));
+
+      const tag = document.createElement("span");
+      tag.className = "hint-item-tag";
+      tag.textContent = labels[i];
+
+      const p = document.createElement("p");
+      p.className = "hint-item-text";
+      p.textContent = question.hints[i] || "";
+
+      box.appendChild(tag);
+      box.appendChild(p);
+      els.hintsList.appendChild(box);
+    }
+
+    // Processed hint image handling:
+    // Hint 1 -> NO image at all (empty & hidden).
+    // Memorial -> NO harsh mosaic image (text-first respectful tone).
+    // Hint 2 -> qXX_h2.webp ONLY.
+    // Hint 3 -> qXX_h3.webp ONLY.
+    els.hintImageWrap.innerHTML = "";
+    if (!isMem && lvl >= 2 && question.hintImages) {
+      const imgSrc = lvl === 2 ? question.hintImages.h2 : question.hintImages.h3;
+      if (imgSrc) {
+        const img = document.createElement("img");
+        img.id = "hintImg";
+        img.className = "hint-img";
+        img.src = imgSrc;
+        img.alt = lvl === 2 ? "ヒント2のぼかし加工画像" : "ヒント3のぼかし加工画像";
+        img.width = 176;
+        img.height = 176;
+
+        const cap = document.createElement("p");
+        cap.className = "hint-img-caption";
+        cap.textContent = lvl === 2
+          ? "ヒント2画像（強ぼかし加工）"
+          : "ヒント3画像（ぼかし加工・すこし鮮明に）";
+
+        els.hintImageWrap.appendChild(img);
+        els.hintImageWrap.appendChild(cap);
+        els.hintImageWrap.hidden = false;
+      } else {
+        els.hintImageWrap.hidden = true;
+      }
+    } else {
+      els.hintImageWrap.hidden = true;
+    }
+
+    // Next hint button state
+    if (session.answered) {
+      els.btnNextHint.hidden = true;
+      els.hintAllShownNote.hidden = true;
+    } else if (lvl === 1) {
+      els.btnNextHint.hidden = false;
+      els.btnNextHint.disabled = false;
+      els.btnNextHint.textContent = isMem
+        ? "次の思い出ヒントを見る（80点）"
+        : "ヒント2を見る（80点・ぼかし画像あり）";
+      els.hintAllShownNote.hidden = true;
+    } else if (lvl === 2) {
+      els.btnNextHint.hidden = false;
+      els.btnNextHint.disabled = false;
+      els.btnNextHint.textContent = isMem
+        ? "ヒント3を見る（60点）"
+        : "ヒント3を見る（60点・やさしいヒント）";
+      els.hintAllShownNote.hidden = true;
+    } else {
+      els.btnNextHint.hidden = true;
+      els.hintAllShownNote.hidden = false;
+    }
+  }
+
+  function renderChoices(question) {
+    els.choicesGrid.innerHTML = "";
+    session.currentChoices = buildChoices(question, ALL_QUESTIONS);
+
+    session.currentChoices.forEach(function (member, idx) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-btn";
+      btn.dataset.memberName = member.name;
+
+      const letter = document.createElement("span");
+      letter.className = "choice-letter";
+      letter.textContent = LETTERS[idx] || String(idx + 1);
+
+      const body = document.createElement("span");
+      body.className = "choice-body";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "choice-name";
+      nameEl.textContent = member.name;
+
+      const kanaEl = document.createElement("span");
+      kanaEl.className = "choice-kana";
+      kanaEl.textContent = member.kana;
+
+      body.appendChild(nameEl);
+      body.appendChild(kanaEl);
+      btn.appendChild(letter);
+      btn.appendChild(body);
+
+      btn.addEventListener("click", function () {
+        handleChoiceSelect(member.name);
+      });
+
+      els.choicesGrid.appendChild(btn);
+    });
+  }
+
+  function renderCurrentQuestion() {
+    const q = session.questions[session.index];
+    session.hintLevel = 1;
+    session.answered = false;
+
+    // Clear any previous answer image immediately so it is never left in DOM
+    els.answerImgWrap.innerHTML = "";
+    els.answerCard.hidden = true;
+
+    updateLiveMetrics();
+    renderHints(q);
+    renderChoices(q);
+  }
+
+  function handleUnlockNextHint() {
+    if (!session || session.answered || session.hintLevel >= 3) return;
+    session.hintLevel += 1;
+    playSound("hint");
+    renderHints(session.questions[session.index]);
+  }
+
+  function handleChoiceSelect(chosenName) {
+    if (!session || session.answered) return;
+    session.answered = true;
+
+    const q = session.questions[session.index];
+    const isCorrect = chosenName === q.name;
+    const isMem = Boolean(q.isMemorial);
+    const ptsMap = { 1: 100, 2: 80, 3: 60 };
+    const points = isCorrect ? (ptsMap[session.hintLevel] || 60) : 0;
+
+    session.history.push({
+      question: q,
+      chosenName: chosenName,
+      isCorrect: isCorrect,
+      hintLevel: session.hintLevel,
+      points: points
+    });
+
+    // Update choice button visual states
+    const buttons = Array.from(els.choicesGrid.querySelectorAll(".choice-btn"));
+    buttons.forEach(function (btn) {
+      btn.disabled = true;
+      const mName = btn.dataset.memberName;
+      if (isMem) {
+        if (mName === q.name) {
+          btn.classList.add("is-memorial-selected");
+        } else {
+          btn.classList.add("is-dimmed");
+        }
+      } else {
+        if (mName === q.name) {
+          btn.classList.add("is-correct");
+        } else if (mName === chosenName && !isCorrect) {
+          btn.classList.add("is-wrong");
+        } else {
+          btn.classList.add("is-dimmed");
+        }
+      }
+    });
+
+    // Hide hint unlock controls after answering
+    els.btnNextHint.hidden = true;
+    els.hintAllShownNote.hidden = true;
+
+    updateLiveMetrics();
+    renderAnswerReveal(q, isCorrect, points);
+  }
+
+  function renderAnswerReveal(q, isCorrect, points) {
+    const isMem = Boolean(q.isMemorial);
+
+    if (isMem) {
+      // Calm, respectful tone regardless of correct/incorrect
+      els.reactionBanner.className = "reaction-banner reaction-banner--memorial";
+      els.reactionTitle.textContent = isCorrect
+        ? "大切な思い出を覚えていてくださり、ありがとうございます"
+        : "大切な仲間の思い出を振り返りました";
+      els.reactionSub.textContent = "これからも10期生みんなの心の中でご一緒です";
+      playSound("memorial");
+    } else if (isCorrect && session.hintLevel === 1) {
+      const r = pickOne(REACTIONS.h1);
+      els.reactionBanner.className = "reaction-banner reaction-banner--h1";
+      els.reactionTitle.textContent = r.title;
+      els.reactionSub.textContent = r.sub;
+      playSound("h1");
+      launchConfetti("mini");
+    } else if (isCorrect && session.hintLevel === 2) {
+      const r = pickOne(REACTIONS.h2);
+      els.reactionBanner.className = "reaction-banner reaction-banner--ok";
+      els.reactionTitle.textContent = r.title;
+      els.reactionSub.textContent = r.sub;
+      playSound("ok");
+    } else if (isCorrect) {
+      const r = pickOne(REACTIONS.h3);
+      els.reactionBanner.className = "reaction-banner reaction-banner--ok";
+      els.reactionTitle.textContent = r.title;
+      els.reactionSub.textContent = r.sub;
+      playSound("ok");
+    } else {
+      const r = pickOne(REACTIONS.ng);
+      els.reactionBanner.className = "reaction-banner reaction-banner--ng";
+      els.reactionTitle.textContent = r.title;
+      els.reactionSub.textContent = r.sub;
+      playSound("ng");
+    }
+
+    // ONLY NOW create and render the unprocessed answer image (qXX_ans.webp)
+    els.answerImgWrap.innerHTML = "";
+    if (q.answerImage) {
+      const img = document.createElement("img");
+      img.id = "answerImg";
+      img.className = "answer-img";
+      img.src = q.answerImage;
+      img.alt = q.name + "さんのスタンプ画像";
+      img.width = 176;
+      img.height = 176;
+      els.answerImgWrap.appendChild(img);
+      els.answerImgWrap.hidden = false;
+    } else {
+      els.answerImgWrap.hidden = true;
+    }
+
+    els.answerKana.textContent = q.kana;
+    els.answerName.textContent = q.name + " さん";
+
+    const answeredCount = session.history.length;
+    const correctCount = session.history.filter(function (h) { return h.isCorrect; }).length;
+    const liveAcc = Math.round((correctCount / answeredCount) * 100);
+
+    els.answerScoreRow.innerHTML = "";
+    const p1 = document.createElement("span");
+    p1.className = "score-pill score-pill--pts";
+    p1.textContent = isMem
+      ? (isCorrect ? "正解（+" + points + "点）" : "思い出を記録しました")
+      : (isCorrect ? "獲得：+" + points + "点（ヒント" + session.hintLevel + "）" : "獲得：0点");
+    const p2 = document.createElement("span");
+    p2.className = "score-pill";
+    p2.textContent = "現在の正解率：" + liveAcc + "%（" + correctCount + "/" + answeredCount + "問）";
+    els.answerScoreRow.appendChild(p1);
+    els.answerScoreRow.appendChild(p2);
+
+    els.answerBioHeading.textContent = isMem ? "思い出・追悼メッセージ" : "温かいミニ紹介";
+    els.answerBio.textContent = isMem ? (q.memorialMessage || q.answerBio) : q.answerBio;
+
+    const isLast = session.index + 1 >= session.questions.length;
+    els.btnNextQuestion.textContent = isLast ? "結果発表を見る！ 🎉" : "次の問題へ →";
+
+    els.answerCard.hidden = false;
+    els.answerCard.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "nearest" });
+  }
+
+  function handleNextQuestion() {
+    if (!session) return;
+    if (session.index + 1 < session.questions.length) {
+      session.index += 1;
+      renderCurrentQuestion();
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    } else {
+      renderResultScreen();
+    }
+  }
+
+  /* -------------------- Result Screen & LINE Copy -------------------- */
+  function getRankTier(accuracyPct) {
+    for (let i = 0; i < RANK_TIERS.length; i++) {
+      if (accuracyPct >= RANK_TIERS[i].min) return RANK_TIERS[i];
+    }
+    return RANK_TIERS[RANK_TIERS.length - 1];
+  }
+
+  function buildShareText(tier, accuracyPct, score100, correctCount, total, counts) {
+    const emojiRow = session.history.map(function (h) {
+      if (!h.isCorrect) return "⬜";
+      if (h.hintLevel === 1) return "🏆";
+      if (h.hintLevel === 2) return "🟢";
+      return "🟡";
+    }).join("");
+
+    return [
+      "🎉「この人だ〜れだ？ 10期生クイズ」結果発表！",
+      "🏅 ランク：" + tier.rank + "【" + tier.title + "】",
+      "✅ 正解率：" + accuracyPct + "%（" + correctCount + "/" + total + "問）",
+      "💯 総合得点：" + score100 + "点 / 100点満点",
+      "📊 内訳：ヒント1(" + counts.h1 + ") / ヒント2(" + counts.h2 + ") / ヒント3(" + counts.h3 + ") / 次回リベンジ(" + counts.ng + ")",
+      emojiRow,
+      "有明高専 機械工学科10期生のみなさんもぜひ挑戦してみてね！"
+    ].join("\n");
+  }
+
+  function renderResultScreen() {
+    showView("result");
+
+    const total = session.history.length;
+    const correctCount = session.history.filter(function (h) { return h.isCorrect; }).length;
+    const sumPoints = session.history.reduce(function (acc, h) { return acc + h.points; }, 0);
+    const accuracyPct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const score100 = total > 0 ? Math.round(sumPoints / total) : 0;
+
+    const counts = { h1: 0, h2: 0, h3: 0, ng: 0 };
+    session.history.forEach(function (h) {
+      if (!h.isCorrect) counts.ng += 1;
+      else if (h.hintLevel === 1) counts.h1 += 1;
+      else if (h.hintLevel === 2) counts.h2 += 1;
+      else counts.h3 += 1;
+    });
+
+    const tier = getRankTier(accuracyPct);
+    saveBestRecord(accuracyPct, score100);
+    renderBestRecord();
+
+    els.rankBadge.className = "rank-badge rank-badge--" + tier.rank;
+    els.rankBadge.textContent = tier.rank;
+    els.resultTitle.textContent = tier.title;
+    els.rankMessage.textContent = tier.message;
+
+    els.resAccuracy.textContent = String(accuracyPct);
+    els.resCorrectFraction.textContent = correctCount + " / " + total + " 問正解";
+    els.resScore.textContent = String(score100);
+
+    els.resBreakdown.innerHTML = "";
+    [
+      "ヒント1正解：" + counts.h1 + "問",
+      "ヒント2正解：" + counts.h2 + "問",
+      "ヒント3正解：" + counts.h3 + "問",
+      "次回リベンジ：" + counts.ng + "問"
+    ].forEach(function (txt) {
+      const span = document.createElement("span");
+      span.className = "bd-chip";
+      span.textContent = txt;
+      els.resBreakdown.appendChild(span);
+    });
+
+    const shareText = buildShareText(tier, accuracyPct, score100, correctCount, total, counts);
+    els.copyPreviewText.textContent = shareText;
+    els.copyFeedback.hidden = true;
+
+    // Render per-question review list
+    els.reviewList.innerHTML = "";
+    session.history.forEach(function (h, i) {
+      const q = h.question;
+      const item = document.createElement("article");
+      item.className = "review-item";
+
+      const head = document.createElement("div");
+      head.className = "review-item-head";
+
+      if (q.answerImage) {
+        const img = document.createElement("img");
+        img.className = "review-thumb";
+        img.src = q.answerImage;
+        img.alt = q.name + "さん";
+        img.loading = "lazy";
+        head.appendChild(img);
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "review-meta";
+
+      const badges = document.createElement("div");
+      badges.className = "review-badges";
+
+      const qnum = document.createElement("span");
+      qnum.className = "review-qnum";
+      qnum.textContent = "第" + (i + 1) + "問";
+
+      const tag = document.createElement("span");
+      if (q.isMemorial) {
+        tag.className = "review-tag review-tag--memorial";
+        tag.textContent = h.isCorrect ? "思い出正解（" + h.points + "点）" : "思い出を振り返り";
+      } else if (h.isCorrect) {
+        tag.className = "review-tag review-tag--ok";
+        tag.textContent = "ヒント" + h.hintLevel + "正解・" + h.points + "点";
+      } else {
+        tag.className = "review-tag review-tag--ng";
+        tag.textContent = "不正解・0点";
+      }
+
+      badges.appendChild(qnum);
+      badges.appendChild(tag);
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "review-name";
+      nameEl.textContent = q.name + " さん";
+
+      const kanaEl = document.createElement("div");
+      kanaEl.className = "review-kana";
+      kanaEl.textContent = q.kana;
+
+      meta.appendChild(badges);
+      meta.appendChild(nameEl);
+      meta.appendChild(kanaEl);
+
+      head.appendChild(meta);
+      item.appendChild(head);
+
+      const bio = document.createElement("p");
+      bio.className = "review-bio";
+      bio.textContent = q.isMemorial ? (q.memorialMessage || q.answerBio) : q.answerBio;
+      item.appendChild(bio);
+
+      els.reviewList.appendChild(item);
+    });
+
+    if (tier.confetti !== "none") {
+      playSound("fanfare");
+      launchConfetti(tier.confetti);
+    }
+  }
+
+  function copyResultToClipboard() {
+    const text = els.copyPreviewText.textContent || "";
+    const onSuccess = function () {
+      els.copyFeedback.textContent = "✅ コピーしました！そのままLINEに貼り付けられます";
+      els.copyFeedback.hidden = false;
+    };
+    const fallbackCopy = function () {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        onSuccess();
+      } catch (_e) {
+        els.copyFeedback.textContent = "下の「コピーされる文章を確認する」を開いて長押しコピーしてください。";
+        els.copyFeedback.hidden = false;
+      } finally {
+        document.body.removeChild(ta);
+      }
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).then(onSuccess).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  /* -------------------- Event Wiring & Init -------------------- */
+  function bindEvents() {
+    els.btnSoundToggle.addEventListener("click", function () {
+      soundEnabled = !soundEnabled;
+      safeStorageSet(SOUND_KEY, soundEnabled ? "on" : "off");
+      updateSoundUI();
+      if (soundEnabled) playSound("hint");
+    });
+
+    els.btnHomeLogo.addEventListener("click", function () {
+      if (!els.viewStart.hidden) return;
+      if (session && !els.viewQuiz.hidden && session.history.length > 0 && session.history.length < session.questions.length) {
+        if (!window.confirm("クイズの途中です。スタート画面にもどりますか？")) return;
+      }
+      showView("start");
+    });
+
+    els.countBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        selectedCount = btn.dataset.count || "10";
+        els.countBtns.forEach(function (b) {
+          const sel = b === btn;
+          b.classList.toggle("is-selected", sel);
+          b.setAttribute("aria-pressed", String(sel));
+        });
+      });
+    });
+
+    els.chkIncludeMemorial.addEventListener("change", function () {
+      includeMemorial = els.chkIncludeMemorial.checked;
+      updateAllCountLabel(ALL_QUESTIONS);
+    });
+
+    els.btnStartQuiz.addEventListener("click", startQuiz);
+    els.btnNextHint.addEventListener("click", handleUnlockNextHint);
+    els.btnNextQuestion.addEventListener("click", handleNextQuestion);
+    els.btnCopyResult.addEventListener("click", copyResultToClipboard);
+    els.btnPlayAgain.addEventListener("click", startQuiz);
+    els.btnBackToStart.addEventListener("click", function () {
+      showView("start");
+    });
+  }
+
+  function registerServiceWorker() {
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    }
+  }
+
+  function init() {
+    // Sound defaults strictly to OFF unless previously enabled by user
+    soundEnabled = safeStorageGet(SOUND_KEY) === "on";
+    updateSoundUI();
+    syncMemorialToggleVisibility(ALL_QUESTIONS);
+    renderBestRecord();
+    bindEvents();
+    registerServiceWorker();
+  }
+
+  // Expose pure helpers for automated verification (does not alter gameplay)
+  window.__M10_QUIZ_TEST_API__ = {
+    getSession: function () { return session; },
+    buildChoices: buildChoices,
+    syncMemorialToggleVisibility: syncMemorialToggleVisibility,
+    getRankTier: getRankTier
+  };
+
+  init();
+})();

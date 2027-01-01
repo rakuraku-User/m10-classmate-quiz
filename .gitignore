@@ -1,0 +1,22 @@
+# Local development, testing & preview artifacts (never publish)
+_dev/
+_preview/
+_preview_images/
+_work_audio/
+raw/
+candidates/
+screenshots/
+*.bak
+*.log
+*.tmp
+test_*.py
+verify_*.py
+
+# Python / Node / OS artifacts
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
